@@ -13,7 +13,7 @@ spec:
   arguments:
     parameters:
       - {name: scenario,        value: baseline}
-      - {name: model,           value: meta-llama/Meta-Llama-3-8B-Instruct}
+      - {name: model,           value: Qwen/Qwen2.5-7B-Instruct}
       - {name: base-url,        value: http://llama-llama-8b.llama.svc.cluster.local:8000}
       - {name: dataset,         value: random}
       - {name: num-prompts,     value: "200"}

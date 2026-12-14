@@ -1,5 +1,5 @@
 replicas: 1
-model: meta-llama/Meta-Llama-3-8B-Instruct
+model: Qwen/Qwen2.5-7B-Instruct
 image: vllm/vllm-openai:v0.7.3
 gpu: 1
 
