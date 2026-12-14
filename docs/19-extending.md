@@ -92,6 +92,10 @@ Details: [`08-gateway-envoy.md`](08-gateway-envoy.md).
 
 Single-node is the launchable's baseline. Going multi-GPU or multi-node:
 
+> **Multi-GPU on one node is now built in** — see
+> [`21-multi-gpu.md`](21-multi-gpu.md) and `charts/llama-8b/values-multigpu.yaml`.
+> The notes below are kept for context.
+
 ### Multi-GPU on one node (tensor parallelism)
 
 - `values.yaml`:

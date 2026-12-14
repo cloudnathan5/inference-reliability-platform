@@ -164,8 +164,11 @@ alert fires):
 - **Multiple GPUs per pod** — vLLM supports tensor parallelism. Set
   `--tensor-parallel-size 2` in the Helm values and request 2 GPUs; you
   need NVLink or PCIe P2P.
-- **Custom DCGM fields** — the exporter's default field set is fine; if you
-  need extras, override the `dcgm-exporter.metricsConfig` ConfigMap.
+- **Custom DCGM fields** — `apps/gpu-operator.yaml` ships its own metrics
+  CSV via `dcgmExporter.config` (ConfigMap `dcgm-exporter-metrics`). Add a
+  line there; the field must also exist in the exporter version you run.
+  The chart default (`dcp-metrics-included.csv`) does **not** collect ECC
+  or throttle-violation counters, which is why the custom file exists.
 - **Older drivers** — pin `dcgmExporter.image.tag` to a version compatible
   with your driver. See
   [DCGM compatibility matrix](https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/getting-started.html#supported-platforms).

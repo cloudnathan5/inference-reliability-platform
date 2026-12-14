@@ -49,6 +49,7 @@ Component-by-component:
 | [17-ci-cd](docs/17-ci-cd.md) | `ci.yml` + `e2e.yml` |
 | [18-operations](docs/18-operations.md) | Day-2 runbook, incident triage per alert |
 | [19-extending](docs/19-extending.md) | Add a model, scale multi-GPU, swap components |
+| [21-multi-gpu](docs/21-multi-gpu.md) | Multi-GPU instance: values overlay, DCGM fields, alerts, dashboards |
 
 Screenshots of the running platform (Grafana dashboards, Alert rules,
 ArgoCD Applications view) are embedded in the docs above and archived

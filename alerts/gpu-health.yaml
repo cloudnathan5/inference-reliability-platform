@@ -43,7 +43,9 @@ spec:
             summary: "GPU {{ $labels.gpu }} uncorrectable ECC error"
             description: "Double-bit ECC on {{ $labels.Hostname }}. GPU should be quarantined."
         - alert: GPUThermalThrottling
-          expr: DCGM_FI_DEV_CLOCKS_EVENT_REASONS{clocks_event_reason="HW_THERMAL_SLOWDOWN"} > 0
+          # THERMAL_VIOLATION counts µs spent throttled; 1e5 µs/s = throttled
+          # 10% of the time. (Collected via the custom CSV in apps/gpu-operator.yaml.)
+          expr: rate(DCGM_FI_DEV_THERMAL_VIOLATION[5m]) > 100000
           for: 5m
           labels:
             severity: warning
@@ -58,3 +60,53 @@ spec:
           annotations:
             summary: "DCGM exporter down"
             description: "No GPU metrics — dashboards and alerts will be blind."
+    - name: gpu.multi
+      interval: 30s
+      rules:
+        - alert: GPUCountDropped
+          # Fewer GPUs reporting than an hour ago: a GPU fell off the bus
+          # (XID 79), was hidden by the driver, or the exporter lost it.
+          expr: count(DCGM_FI_DEV_GPU_UTIL) < count(DCGM_FI_DEV_GPU_UTIL offset 1h)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "GPU count dropped to {{ $value }}"
+            description: "A GPU stopped reporting. Check `nvidia-smi` and dmesg for XID 79; pods pinned to it will crash-loop."
+        - alert: GPUTensorParallelImbalance
+          # Every rank of a tensor-parallel pod does the same work, so SM
+          # activity should match. A wide spread = one rank stalled (NVLink
+          # trouble, throttled GPU, noisy neighbour). Never fires for 1-GPU pods.
+          expr: |
+            (
+              max by (exported_pod) (DCGM_FI_PROF_SM_ACTIVE{exported_namespace="llama"})
+              - min by (exported_pod) (DCGM_FI_PROF_SM_ACTIVE{exported_namespace="llama"})
+            ) > 0.3
+            and on() sum(vllm:num_requests_running) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "TP ranks of {{ $labels.exported_pod }} are unevenly loaded"
+            description: "SM-active spread {{ $value | humanizePercentage }} across the pod's GPUs. Compare per-GPU temperature, clocks and NVLink panels on the GPU dashboard."
+        - alert: GPUNVLinkErrors
+          expr: |
+            sum by (Hostname, gpu) (
+              increase(DCGM_FI_DEV_NVLINK_CRC_FLIT_ERROR_COUNT_TOTAL[10m])
+              + increase(DCGM_FI_DEV_NVLINK_CRC_DATA_ERROR_COUNT_TOTAL[10m])
+              + increase(DCGM_FI_DEV_NVLINK_RECOVERY_ERROR_COUNT_TOTAL[10m])
+            ) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVLink errors on {{ $labels.Hostname }} GPU {{ $labels.gpu }}"
+            description: "NVLink CRC/recovery errors slow tensor-parallel all-reduce and can escalate to XID 74. Run `nvidia-smi nvlink -e` and DCGM diag level 2."
+        - alert: GPURowRemapFailure
+          expr: DCGM_FI_DEV_ROW_REMAP_FAILURE > 0
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            summary: "GPU {{ $labels.gpu }} row remapping failed"
+            description: "HBM row remap failed on {{ $labels.Hostname }}. The GPU can't recover memory errors any more: cordon and RMA."

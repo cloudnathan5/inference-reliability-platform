@@ -1,3 +1,6 @@
+{{- if lt (int .Values.gpu) (int .Values.tensorParallelSize) }}
+{{- fail (printf "gpu (%v) must be >= tensorParallelSize (%v)" .Values.gpu .Values.tensorParallelSize) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -5,8 +8,7 @@ metadata:
   labels: {{- include "llama.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicas }}
-  strategy:
-    type: Recreate
+  strategy: {{- toYaml .Values.strategy | nindent 4 }}
   selector:
     matchLabels: {{- include "llama.selectorLabels" . | nindent 6 }}
   template:
@@ -36,6 +38,9 @@ spec:
                 hf_transfer
               args=(
                 --model "{{ .Values.model }}"
+                {{- if gt (int .Values.tensorParallelSize) 1 }}
+                --tensor-parallel-size {{ .Values.tensorParallelSize }}
+                {{- end }}
                 {{- if .Values.enablePrefixCaching }}
                 --enable-prefix-caching
                 {{- end }}
@@ -49,6 +54,10 @@ spec:
           args:
             - --model
             - "{{ .Values.model }}"
+            {{- if gt (int .Values.tensorParallelSize) 1 }}
+            - --tensor-parallel-size
+            - "{{ .Values.tensorParallelSize }}"
+            {{- end }}
             {{- if .Values.enablePrefixCaching }}
             - --enable-prefix-caching
             {{- end }}

@@ -78,7 +78,7 @@ default `max_tokens` or the users are asking for too much.
 
 | Alert | Condition | For | Severity |
 |-------|-----------|-----|----------|
-| **VLLMGPUUnderutilized** | SM util < 20% AND waiting > 5 | 10m | warning |
+| **VLLMGPUUnderutilized** | SM util of GPUs bound to `llama` pods < 20% AND waiting > 5 | 10m | warning |
 
 The GPU is idle but requests are queuing — usually means
 `--max-num-batched-tokens` is too low, so batches don't fill up. Bump it.
@@ -123,8 +123,17 @@ Alert catalog (all namespace `monitoring`, label `release: kps`):
 | **GPUECCDoubleBitError** | `increase(DCGM_FI_DEV_ECC_DBE_VOL_TOTAL[5m]) > 0` | 0m | **critical** | Cordon, quarantine, RMA |
 | **GPUHighTemperature** | `DCGM_FI_DEV_GPU_TEMP > 85` | 5m | warning | Check airflow, reduce load |
 | **GPUHighMemoryUsage** | `DCGM_FI_DEV_FB_USED / total > 0.95` | 5m | warning | Reduce `--max-num-seqs`; check for KV leaks |
-| **GPUThermalThrottling** | `DCGM_FI_DEV_THERMAL_VIOLATION` active | 5m | warning | See temperature |
+| **GPUThermalThrottling** | `rate(DCGM_FI_DEV_THERMAL_VIOLATION[5m]) > 1e5` (throttled >10% of time) | 5m | warning | See temperature |
 | **GPUExporterDown** | `up{job="dcgm"}` == 0 | 10m | warning | Restart DCGM DaemonSet |
+
+Multi-GPU group `gpu.multi` (see [`21-multi-gpu.md`](21-multi-gpu.md)):
+
+| Alert | Condition | For | Severity | Action |
+|-------|-----------|-----|----------|--------|
+| **GPUCountDropped** | `count(DCGM_FI_DEV_GPU_UTIL)` < 1h ago | 5m | **critical** | `nvidia-smi`, dmesg for XID 79; cordon |
+| **GPUTensorParallelImbalance** | SM-active max−min per pod > 0.3 while serving | 10m | warning | Compare temp/clocks/NVLink per GPU |
+| **GPUNVLinkErrors** | NVLink CRC/recovery errors increase | 0m | warning | `nvidia-smi nvlink -e`, DCGM diag level 2 |
+| **GPURowRemapFailure** | `DCGM_FI_DEV_ROW_REMAP_FAILURE > 0` | 0m | **critical** | Cordon, RMA |
 
 ## `model-quality.yaml`
 

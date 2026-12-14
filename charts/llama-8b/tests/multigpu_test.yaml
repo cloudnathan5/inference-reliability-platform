@@ -1,0 +1,78 @@
+suite: multi-gpu
+templates:
+  - deployment.yaml
+  - scaledobject.yaml
+release:
+  name: llama
+  namespace: llama
+tests:
+  # ────────── defaults stay single-GPU ──────────
+  - it: does not pass --tensor-parallel-size when TP is 1
+    template: deployment.yaml
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[4]
+          pattern: tensor-parallel-size
+
+  # ────────── Layout A: values-multigpu.yaml (N × 1 GPU) ──────────
+  - it: overlay switches to zero-downtime RollingUpdate
+    template: deployment.yaml
+    values: [../values-multigpu.yaml]
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits["nvidia.com/gpu"]
+          value: 1
+
+  - it: overlay raises KEDA ceiling and per-replica target
+    template: scaledobject.yaml
+    values: [../values-multigpu.yaml]
+    asserts:
+      - equal:
+          path: spec.maxReplicaCount
+          value: 3
+      - equal:
+          path: spec.triggers[0].metadata.threshold
+          value: "8"
+
+  # ────────── Layout B: tensor parallel ──────────
+  - it: passes --tensor-parallel-size and requests matching GPUs (OTLP bash path)
+    template: deployment.yaml
+    set:
+      gpu: 4
+      tensorParallelSize: 4
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[4]
+          pattern: --tensor-parallel-size 4
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests["nvidia.com/gpu"]
+          value: 4
+
+  - it: passes --tensor-parallel-size on the plain args path
+    template: deployment.yaml
+    set:
+      gpu: 2
+      tensorParallelSize: 2
+      otlp.installSdk: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --tensor-parallel-size
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: "2"
+
+  - it: refuses gpu < tensorParallelSize
+    template: deployment.yaml
+    set:
+      gpu: 1
+      tensorParallelSize: 2
+    asserts:
+      - failedTemplate:
+          errorMessage: "gpu (1) must be >= tensorParallelSize (2)"
