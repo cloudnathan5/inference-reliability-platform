@@ -53,7 +53,10 @@ kubectl apply -f "${SCRIPT_DIR}/root-app.yaml"
 
 echo "waiting for vault-0 to come up (root app must sync the vault Application first)..."
 until kubectl -n vault get statefulset vault >/dev/null 2>&1; do sleep 5; done
-kubectl -n vault rollout status statefulset/vault --timeout=10m
+# The vault chart's StatefulSet uses updateStrategy OnDelete, which
+# `kubectl rollout status` rejects; wait on the pod's Ready condition instead.
+until kubectl -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done
+kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=10m
 
 echo "waiting for ExternalSecret CRDs to be registered..."
 until kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; do sleep 5; done
