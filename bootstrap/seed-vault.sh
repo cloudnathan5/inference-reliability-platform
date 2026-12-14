@@ -21,11 +21,11 @@ set -euo pipefail
 : "${GITHUB_TOKEN:?export GITHUB_TOKEN first}"
 : "${HF_TOKEN:?export HF_TOKEN first}"
 GITHUB_USER="${GITHUB_USER:-framsouza}"
-REPO_URL="${REPO_URL:-https://github.com/framsouza/inference-reliability-platform.git}"
+REPO_URL="${REPO_URL:-https://github.com/cloudnathan5/inference-reliability-platform.git}"
 
 echo "waiting for vault-0 to be ready..."
 until kubectl -n vault get statefulset vault >/dev/null 2>&1; do sleep 5; done
-kubectl -n vault rollout status statefulset/vault --timeout=5m
+until kubectl -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done; kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=10m
 
 # Reuse existing vLLM API key if one is already in Vault and none was passed in.
 # Prevents rotating the key (and needing a pod restart) on a routine re-seed.

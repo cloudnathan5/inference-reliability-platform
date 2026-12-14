@@ -32,8 +32,6 @@ spec:
             - --grpc-health-port=9003
             - --metrics-port=9090
             - --v=2
-            # vLLM 0.7.3 uses `gpu_cache_usage_perc`; EPP defaults are for newer vLLM.
-            - --kv-cache-usage-percentage-metric=vllm:gpu_cache_usage_perc
           ports:
             - {containerPort: 9002, name: grpc,        protocol: TCP}
             - {containerPort: 9003, name: grpc-health, protocol: TCP}

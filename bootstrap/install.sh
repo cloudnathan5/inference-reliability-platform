@@ -5,7 +5,7 @@ ARGOCD_VERSION="${ARGOCD_VERSION:-v2.13.1}"
 
 GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 GITHUB_USER="${GITHUB_USER:-git}"
-REPO_URL="${REPO_URL:-https://github.com/framsouza/inference-reliability-platform.git}"
+REPO_URL="${REPO_URL:-https://github.com/cloudnathan5/inference-reliability-platform.git}"
 HF_TOKEN="${HF_TOKEN:-}"
 VLLM_API_KEY="${VLLM_API_KEY:-$(head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 32)}"
 
@@ -53,7 +53,7 @@ kubectl apply -f "${SCRIPT_DIR}/root-app.yaml"
 
 echo "waiting for vault-0 to come up (root app must sync the vault Application first)..."
 until kubectl -n vault get statefulset vault >/dev/null 2>&1; do sleep 5; done
-kubectl -n vault rollout status statefulset/vault --timeout=10m
+until kubectl -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done; kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=10m
 
 echo "waiting for ExternalSecret CRDs to be registered..."
 until kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; do sleep 5; done
