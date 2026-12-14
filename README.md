@@ -9,7 +9,7 @@ One command bootstraps the whole stack. What you get:
 
 - **vLLM** v0.7.3 serving Meta-Llama-3-8B-Instruct behind an OpenAI-compatible API
 - **Envoy Gateway** + **Gateway API Inference Extension** (EPP) — KV-cache-aware routing
-- **ArgoCD** GitOps with 24 Applications and sync-wave ordering
+- **ArgoCD** GitOps with 23 Applications and sync-wave ordering
 - **KEDA** autoscaling on `vllm:num_requests_waiting`
 - **NVIDIA GPU Operator** + **DCGM** exporter for hardware telemetry
 - **Kyverno** — 8 admission-time guardrails (runtime class, `/dev/shm`, priority, resources)
@@ -226,7 +226,7 @@ policies/        Kyverno ClusterPolicies
 secrets/         ClusterSecretStore + ExternalSecrets
 ```
 
-Sync waves: `-6` gateway-api-crds → `-4` envoy-gateway →
+Sync waves: `-4` envoy-gateway (also installs the Gateway API CRDs) →
 `-3` inference-extension-crds → `-2` gateway → `0` gpu-operator, vault,
 external-secrets, kube-prometheus-stack, loki, tempo → `3` kyverno, keda →
 `5` secrets, otel-collector, dashboards, alerts, argo-workflows,
@@ -239,9 +239,20 @@ Details: [`docs/03-bootstrap-and-gitops.md`](docs/03-bootstrap-and-gitops.md).
 
 ### 1. Host prep
 
+Install k3s **without Traefik and without its bundled Gateway API CRDs**.
+Envoy Gateway is the ingress here, and its chart installs the Gateway API
+v1.2.1 *experimental* CRDs this platform is built against. k3s v1.37+
+ships Gateway API v1.7+ *standard* CRDs as its own packaged component
+(`gateway-api-crd`, separate from Traefik), together with the
+`safe-upgrades.gateway.networking.k8s.io` admission policy. That policy
+rejects the older experimental CRDs, and several of them are already
+stored as `v1`, which v1.2.1 can't replace — so `envoy-gateway` never
+syncs. Older k3s releases bundled the same CRDs through Traefik. Disable
+both (`install.sh` refuses to run if the policy is present):
+
 ```bash
 nvidia-smi
-curl -sfL https://get.k3s.io | sh -
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--disable=traefik --disable=gateway-api-crd" sh -
 curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 
 mkdir -p ~/.kube
@@ -285,7 +296,7 @@ export HF_TOKEN=hf_...
 
 `install.sh` installs ArgoCD, waits for Vault, seeds `secret/hf`,
 `secret/github`, `secret/vllm`, then force-syncs the ExternalSecrets.
-ArgoCD picks up 24 Applications and rolls out the rest.
+ArgoCD picks up 23 Applications and rolls out the rest.
 
 **Vault pod restarted?** Dev mode is in-memory — re-seed with
 `./bootstrap/seed-vault.sh` (idempotent).

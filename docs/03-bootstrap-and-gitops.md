@@ -11,7 +11,7 @@ bootstrap/
 ├── seed-vault.sh           Populate Vault with dev credentials
 ├── namespace.yaml          argocd namespace
 └── root-app.yaml           Root Application → apps/
-apps/                       24 ArgoCD Applications (app-of-apps children)
+apps/                       23 ArgoCD Applications (app-of-apps children)
 ```
 
 ## The bootstrap flow
@@ -61,7 +61,7 @@ Running `bash bootstrap/install.sh` on a fresh cluster does the following:
 Once every wave has landed, the ArgoCD **Applications** view shows every
 child Application `Healthy` + `Synced`:
 
-![ArgoCD Applications tile view — alerts, argo-workflows, dashboards, envoy-gateway, evals, external-secrets, gateway, gateway-api-crds, gpu-operator, httproutes, inference-extension, inference-extension-crds all Healthy/Synced](../images/screenshots/argocd-applications.png)
+![ArgoCD Applications tile view (screenshot predates the removal of gateway-api-crds; the envoy-gateway chart now installs those CRDs) — alerts, argo-workflows, dashboards, envoy-gateway, evals, external-secrets, gateway, gateway-api-crds, gpu-operator, httproutes, inference-extension, inference-extension-crds all Healthy/Synced](../images/screenshots/argocd-applications.png)
 
 Total time on a warm cluster: ~10 minutes. The long pole is:
 
@@ -89,8 +89,7 @@ Every child Application in `apps/*.yaml` carries the annotation
 
 | Wave | Apps | Purpose | Depends on |
 |------|------|---------|-----------|
-| **-6** | `gateway-api-crds` | Install Gateway API v1.2.1 experimental CRDs (`InferencePool` needs experimental TCPRoute) | Nothing |
-| **-4** | `envoy-gateway` | Envoy Gateway Helm chart v1.3.2 | CRDs from wave -6 |
+| **-4** | `envoy-gateway` | Envoy Gateway Helm chart v1.3.2 (also installs the Gateway API v1.2.1 experimental CRDs) | Nothing |
 | **-3** | `inference-extension-crds` | Gateway API Inference Extension CRDs v1.5.0 (`InferencePool`, `InferenceModel`) | Nothing (but must precede `inference-extension`) |
 | **-2** | `gateway` | `GatewayClass eg`, `Gateway public`, `EnvoyProxy` telemetry config, PodMonitor | Envoy Gateway from -4 |
 | **0** | `gpu-operator`, `kube-prometheus-stack`, `vault`, `loki`, `tempo` | Foundational: GPUs, metrics, secrets backend, logs, traces | Nothing (parallel) |

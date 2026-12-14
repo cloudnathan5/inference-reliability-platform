@@ -8,10 +8,36 @@ configured via upstream Gateway API resources (`GatewayClass`, `Gateway`,
 Everything the outside world sees enters through **one Envoy Deployment**
 listening on `:8080`.
 
+## Gateway API CRDs
+
+There is no separate CRD Application. The `gateway-helm` chart
+(`apps/envoy-gateway.yaml`, v1.3.2) ships the Gateway API **v1.2.1
+experimental** CRDs in its `crds/` folder, and ArgoCD applies them with
+the chart. A second Application installing the same CRDs made the two
+fight over ownership (both permanently OutOfSync), so it was removed.
+
+The cluster must not install its own Gateway API CRDs. k3s v1.37+ does by
+default (`gateway-api-crd` packaged component, v1.7+ standard plus the
+`safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy) —
+install k3s with `--disable=traefik --disable=gateway-api-crd`. To repair
+a cluster that already has them:
+
+```bash
+# 1. stop k3s re-applying them (keeps the installed k3s version)
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$(k3s --version | awk 'NR==1{print $3}')" \
+  INSTALL_K3S_EXEC="--disable=traefik --disable=gateway-api-crd" sh -
+# 2. remove the policy and the v1.7 CRDs (also deletes Gateway/HTTPRoute objects; ArgoCD recreates them)
+kubectl delete validatingadmissionpolicybinding safe-upgrades.gateway.networking.k8s.io --ignore-not-found
+kubectl delete validatingadmissionpolicy safe-upgrades.gateway.networking.k8s.io --ignore-not-found
+kubectl get crd -o name | grep '\.gateway\.networking\.k8s\.io$' | xargs -r kubectl delete
+# 3. re-run the failed sync
+kubectl -n argocd patch application envoy-gateway --type merge \
+  -p '{"operation":{"initiatedBy":{"username":"admin"},"sync":{}}}'
+```
+
 ## Files
 
 ```
-apps/gateway-api-crds.yaml      Upstream Gateway API v1.2.1 CRDs (wave -6)
 apps/envoy-gateway.yaml         Envoy Gateway Helm chart v1.3.2 (wave -4)
 apps/gateway.yaml               ArgoCD Application pointing at gateway/ (wave -2)
 gateway/

@@ -20,6 +20,21 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# The envoy-gateway chart installs Gateway API v1.2.1 experimental CRDs.
+# k3s v1.37+ (packaged component gateway-api-crd) and older k3s Traefik
+# install v1.7+ standard CRDs plus an admission policy that blocks them,
+# and envoy-gateway then never syncs. Fail now instead of 20 minutes in.
+if kubectl get validatingadmissionpolicy safe-upgrades.gateway.networking.k8s.io >/dev/null 2>&1; then
+  cat >&2 <<'MSG'
+Gateway API CRDs from the cluster distribution are installed (found
+ValidatingAdmissionPolicy safe-upgrades.gateway.networking.k8s.io).
+This platform installs its own (v1.2.1 experimental, via envoy-gateway).
+On k3s: reinstall with --disable=traefik --disable=gateway-api-crd, then
+remove the policy and CRDs — see docs/08-gateway-envoy.md "Gateway API CRDs".
+MSG
+  exit 1
+fi
+
 kubectl apply -f "${SCRIPT_DIR}/namespace.yaml"
 kubectl apply -n argocd \
   -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml"
