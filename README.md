@@ -239,9 +239,25 @@ Details: [`docs/03-bootstrap-and-gitops.md`](docs/03-bootstrap-and-gitops.md).
 
 ### 1. Host prep
 
+Some Brev images ship with **microk8s** already running. Its `kubelite`
+holds the controller-manager/scheduler ports (10257/10259), so k3s
+crash-loops (`bind: address already in use` in `journalctl -u k3s`) and
+`install.sh` fails part-way with `connection refused` on `127.0.0.1:6443`.
+Disable it first, and reboot to clear its Calico interfaces:
+
+```bash
+snap list microk8s >/dev/null 2>&1 && sudo snap disable microk8s && sudo reboot
+```
+
+Install k3s **without Traefik**. Envoy Gateway is the ingress here, and
+recent k3s releases' bundled Traefik installs newer Gateway API CRDs plus
+the `safe-upgrades.gateway.networking.k8s.io` admission policy, which
+blocks the v1.2.1 CRDs that `apps/gateway-api-crds.yaml` installs (the
+`gateway-api-crds` and `envoy-gateway` Applications then never sync).
+
 ```bash
 nvidia-smi
-curl -sfL https://get.k3s.io | sh -
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--disable=traefik" sh -
 curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 
 mkdir -p ~/.kube
@@ -270,6 +286,24 @@ sudo nvidia-ctk config --in-place \
 sudo systemctl restart k3s
 ```
 
+Check which `nvidia` runtime k3s actually uses. If a previous GPU Operator
+install (e.g. microk8s's GPU addon) left a toolkit in
+`/usr/local/nvidia/toolkit/`, k3s prefers it and ignores
+`/etc/nvidia-container-runtime/config.toml`. vLLM then fails with
+`nvidia-container-cli.real: device error: /var/run/nvidia-container-devices: unknown device`.
+Apply the same settings to that copy:
+
+```bash
+sudo grep -A4 nvidia /var/lib/rancher/k3s/agent/etc/containerd/config.toml | grep -i binaryname
+if [ -d /usr/local/nvidia/toolkit ]; then
+  sudo nvidia-ctk config --in-place \
+    --config /usr/local/nvidia/toolkit/.config/nvidia-container-runtime/config.toml \
+    --set nvidia-container-runtime.mode=legacy \
+    --set accept-nvidia-visible-devices-as-volume-mounts=true \
+    --set accept-nvidia-visible-devices-envvar-when-unprivileged=false
+fi
+```
+
 Details: [`docs/04-kubernetes.md`](docs/04-kubernetes.md),
 [`docs/05-gpu-operator.md`](docs/05-gpu-operator.md).
 
@@ -281,6 +315,17 @@ export GITHUB_USER=framsouza
 export REPO_URL=https://github.com/framsouza/inference-reliability-platform.git
 export HF_TOKEN=hf_...
 ./bootstrap/install.sh
+```
+
+`meta-llama/Meta-Llama-3-8B-Instruct` is a gated model: the Hugging Face
+account behind `HF_TOKEN` must have accepted Meta's license on the model
+page (and a fine-grained token needs "read access to public gated repos").
+Otherwise vLLM crash-loops with `403 ... Cannot access gated repo`. Check
+before bootstrapping:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $HF_TOKEN" \
+  https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct/resolve/main/config.json   # 200/302, not 403
 ```
 
 `install.sh` installs ArgoCD, waits for Vault, seeds `secret/hf`,

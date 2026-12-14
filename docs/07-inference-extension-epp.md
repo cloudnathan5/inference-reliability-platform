@@ -57,13 +57,21 @@ The routing rule lives in `EnvoyExtensionPolicy` (see below).
 --grpc-port=9002                        # ext_proc listener
 --grpc-health-port=9003
 --metrics-port=9090
---kv-cache-usage-percentage-metric=vllm:gpu_cache_usage_perc
+--config-file=/etc/epp/config.yaml      # EndpointPickerConfig (ConfigMap llama-8b-epp-config)
 ```
 
-The last argument is important: EPP is model-server-agnostic, but each
-server publishes KV-cache metrics under different names. For vLLM v0.7.3,
-the field is `vllm:gpu_cache_usage_perc`. (For TGI, TensorRT-LLM, etc.,
-you'd change it.)
+The config file matters: EPP is model-server-agnostic, but each server
+publishes KV-cache metrics under different names. EPP's built-in `vllm`
+engine config expects the newer `vllm:kv_cache_usage_perc`; vLLM v0.7.3
+exports `vllm:gpu_cache_usage_perc`. The `llama-8b-epp-config` ConfigMap
+(in `inference/epp-deployment.yaml`) overrides `kvUsageSpec` under
+`core-metrics-extractor` → `engineConfigs` → `vllm`. Everything else
+(scorers, weights, data layer) mirrors EPP's defaults. For TGI,
+TensorRT-LLM, SGLang or a newer vLLM, change that engine config.
+
+EPP v1.5.0 no longer accepts the old per-metric flags
+(`--kv-cache-usage-percentage-metric`, `--total-queued-requests-metric`,
+…): setting any of them makes EPP exit at startup.
 
 Probes are gRPC health checks on port 9003. Resources: 200m/256Mi req,
 512Mi limit. EPP is lightweight — it doesn't do inference, just decides.
@@ -240,8 +248,10 @@ one with the most headroom. On a single-pod install (this repo) the
   `targetRefs` matching the right HTTPRoute name and namespace. `kubectl
   describe eep` shows status.
 - **All requests 500** — EPP crash-looping? `kubectl -n llama logs
-  deploy/llama-8b-epp` shows the reason. Common: bad
-  `--kv-cache-usage-percentage-metric` value → EPP fails to parse metrics.
+  deploy/llama-8b-epp` shows the reason. Common: a deprecated metric flag
+  such as `--kv-cache-usage-percentage-metric` (rejected since v1.5.0;
+  use `engineConfigs` in the EndpointPickerConfig), or a malformed
+  `llama-8b-epp-config` ConfigMap.
 - **EPP always picks the same pod even with N replicas** — check that vLLM
   pods have the exact labels in the `InferencePool.spec.selector`. Missing
   labels → pool is empty → EPP returns whichever pod endpoints controller

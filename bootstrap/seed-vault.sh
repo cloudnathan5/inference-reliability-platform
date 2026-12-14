@@ -25,7 +25,10 @@ REPO_URL="${REPO_URL:-https://github.com/cloudnathan5/inference-reliability-plat
 
 echo "waiting for vault-0 to be ready..."
 until kubectl -n vault get statefulset vault >/dev/null 2>&1; do sleep 5; done
-until kubectl -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done; kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=10m
+# The vault chart's StatefulSet uses updateStrategy OnDelete, which
+# `kubectl rollout status` rejects; wait on the pod's Ready condition instead.
+until kubectl -n vault get pod vault-0 >/dev/null 2>&1; do sleep 5; done
+kubectl -n vault wait --for=condition=Ready pod/vault-0 --timeout=5m
 
 # Reuse existing vLLM API key if one is already in Vault and none was passed in.
 # Prevents rotating the key (and needing a pod restart) on a routine re-seed.
