@@ -10,7 +10,7 @@ spec:
     kind: Deployment
     name: {{ include "llama.fullname" . }}
   minReplicaCount: {{ .Values.autoscaling.minReplicas }}
-  maxReplicaCount: {{ .Values.autoscaling.maxReplicas }}
+  maxReplicaCount: {{ include "llama.maxReplicas" . }}
   pollingInterval: 30
   cooldownPeriod: {{ .Values.autoscaling.idleCooldownSeconds }}
   advanced:

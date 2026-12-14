@@ -6,7 +6,18 @@ release:
   name: llama
   namespace: llama
 tests:
-  # ────────── defaults stay single-GPU ──────────
+  # ────────── nodeGpus: 1 (default) — the single-GPU launchable ──────────
+  - it: single GPU keeps Recreate and maxReplicas 1
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment.yaml
+      - equal:
+          path: spec.maxReplicaCount
+          value: 1
+        template: scaledobject.yaml
+
   - it: does not pass --tensor-parallel-size when TP is 1
     template: deployment.yaml
     asserts:
@@ -14,49 +25,86 @@ tests:
           path: spec.template.spec.containers[0].command[4]
           pattern: tensor-parallel-size
 
-  # ────────── Layout A: values-multigpu.yaml (N × 1 GPU) ──────────
-  - it: overlay switches to zero-downtime RollingUpdate
-    template: deployment.yaml
-    values: [../values-multigpu.yaml]
+  # ────────── nodeGpus: 2 — one replica, but zero-downtime updates ──────────
+  - it: two GPUs keep one replica and use the spare for RollingUpdate
+    set:
+      nodeGpus: 2
     asserts:
       - equal:
-          path: spec.strategy.type
-          value: RollingUpdate
+          path: spec.strategy
+          value: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+        template: deployment.yaml
       - equal:
-          path: spec.strategy.rollingUpdate.maxUnavailable
-          value: 0
+          path: spec.maxReplicaCount
+          value: 1
+        template: scaledobject.yaml
+
+  # ────────── nodeGpus: 8 — data parallel ──────────
+  - it: eight GPUs scale to seven 1-GPU replicas
+    set:
+      nodeGpus: 8
+    asserts:
+      - equal:
+          path: spec.maxReplicaCount
+          value: 7
+        template: scaledobject.yaml
+      - equal:
+          path: spec.triggers[0].metadata.threshold
+          value: "8"
+        template: scaledobject.yaml
       - equal:
           path: spec.template.spec.containers[0].resources.limits["nvidia.com/gpu"]
           value: 1
+        template: deployment.yaml
 
-  - it: overlay raises KEDA ceiling and per-replica target
+  - it: nodeGpus arrives as a string from the ApplicationSet parameter
+    set:
+      nodeGpus: "4"
     template: scaledobject.yaml
-    values: [../values-multigpu.yaml]
     asserts:
       - equal:
           path: spec.maxReplicaCount
           value: 3
-      - equal:
-          path: spec.triggers[0].metadata.threshold
-          value: "8"
 
-  # ────────── Layout B: tensor parallel ──────────
-  - it: passes --tensor-parallel-size and requests matching GPUs (OTLP bash path)
-    template: deployment.yaml
+  # ────────── tensor parallel ──────────
+  - it: TP 4 on 4 GPUs = one replica, Recreate, flag passed (OTLP bash path)
     set:
+      nodeGpus: 4
       gpu: 4
       tensorParallelSize: 4
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].command[4]
           pattern: --tensor-parallel-size 4
+        template: deployment.yaml
       - equal:
           path: spec.template.spec.containers[0].resources.requests["nvidia.com/gpu"]
           value: 4
+        template: deployment.yaml
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment.yaml
+      - equal:
+          path: spec.maxReplicaCount
+          value: 1
+        template: scaledobject.yaml
+
+  - it: TP 2 on 8 GPUs = three 2-GPU replicas
+    set:
+      nodeGpus: 8
+      gpu: 2
+      tensorParallelSize: 2
+    template: scaledobject.yaml
+    asserts:
+      - equal:
+          path: spec.maxReplicaCount
+          value: 3
 
   - it: passes --tensor-parallel-size on the plain args path
     template: deployment.yaml
     set:
+      nodeGpus: 2
       gpu: 2
       tensorParallelSize: 2
       otlp.installSdk: false
@@ -64,13 +112,45 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: --tensor-parallel-size
-      - contains:
-          path: spec.template.spec.containers[0].args
-          content: "2"
+
+  # ────────── overrides + guard rails ──────────
+  - it: explicit maxReplicas and strategy win over auto
+    set:
+      nodeGpus: 4
+      autoscaling.maxReplicas: 4
+      strategy: {type: Recreate}
+    asserts:
+      - equal:
+          path: spec.maxReplicaCount
+          value: 4
+        template: scaledobject.yaml
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment.yaml
+
+  - it: refuses maxReplicas that can't fit on the node
+    template: scaledobject.yaml
+    set:
+      nodeGpus: 2
+      autoscaling.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorMessage: "autoscaling.maxReplicas (3) x gpu (1) exceeds nodeGpus (2)"
+
+  - it: refuses gpu > nodeGpus
+    template: scaledobject.yaml
+    set:
+      gpu: 2
+      tensorParallelSize: 2
+    asserts:
+      - failedTemplate:
+          errorMessage: "gpu per replica (2) exceeds nodeGpus (1)"
 
   - it: refuses gpu < tensorParallelSize
     template: deployment.yaml
     set:
+      nodeGpus: 2
       gpu: 1
       tensorParallelSize: 2
     asserts:

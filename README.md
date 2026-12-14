@@ -1,7 +1,7 @@
 # AI Inference Reliability Platform on Kubernetes - [NVIDIA Brev Launchable](https://brev.nvidia.com/launchable/deploy?launchableID=env-3FzcX45FAw5OHwb55uNw24u4L2W)
 
 A **Brev launchable** that stands up a production-shape vLLM inference
-platform on a single-GPU Kubernetes node — GitOps, KV-cache-aware
+platform on a single Kubernetes node with one or more GPUs (auto-detected) — GitOps, KV-cache-aware
 routing, autoscaling, observability, policy enforcement, evals, load
 tests, CI and secret management with Vault and External Secrets Operator. **The design goal of this launchable is inference reliability focusing on full stack observability from GPU to Inference Gateway, covering CI/CD unit tests, model evaluation and Inference scaling using KEDA.**
 
@@ -49,7 +49,7 @@ Component-by-component:
 | [17-ci-cd](docs/17-ci-cd.md) | `ci.yml` + `e2e.yml` |
 | [18-operations](docs/18-operations.md) | Day-2 runbook, incident triage per alert |
 | [19-extending](docs/19-extending.md) | Add a model, scale multi-GPU, swap components |
-| [21-multi-gpu](docs/21-multi-gpu.md) | Multi-GPU instance: values overlay, DCGM fields, alerts, dashboards |
+| [21-multi-gpu](docs/21-multi-gpu.md) | One GPU or many: auto-sizing from detected GPU count, DCGM fields, alerts, dashboards |
 
 Screenshots of the running platform (Grafana dashboards, Alert rules,
 ArgoCD Applications view) are embedded in the docs above and archived

@@ -1,29 +1,53 @@
+# ApplicationSet (not a plain Application) so the node's GPU count can
+# flow from the cluster into Helm without editing git.
+#
+# bootstrap/install.sh detects GPUs on the host and writes them as the
+# label irp.io/gpu-count on ArgoCD's in-cluster cluster Secret. The
+# cluster generator reads that label and passes it as `nodeGpus`; the
+# chart derives maxReplicas and the update strategy from it. Same repo,
+# same values, 1 GPU or 8.
+#
+# Change it later without re-bootstrapping:
+#   kubectl -n argocd label secret in-cluster irp.io/gpu-count=4 --overwrite
+#
+# Per-model settings (tensor parallel, bigger model) go in helm.valuesObject
+# below, e.g.  gpu: 4 / tensorParallelSize: 4 / shmSize: 16Gi.
 apiVersion: argoproj.io/v1alpha1
-kind: Application
+kind: ApplicationSet
 metadata:
   name: llama
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "10"
 spec:
-  project: default
-  source:
-    repoURL: https://github.com/cloudnathan5/inference-reliability-platform.git
-    targetRevision: main
-    path: charts/llama-8b
-    helm:
-      releaseName: llama
-      # Multi-GPU node: layer the overlay on top of the single-GPU defaults.
-      # Drop values-multigpu.yaml to go back to the 1-GPU launchable shape.
-      valueFiles:
-        - values.yaml
-        - values-multigpu.yaml
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: llama
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchExpressions:
+            - {key: irp.io/gpu-count, operator: Exists}
+  template:
+    metadata:
+      name: llama
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/cloudnathan5/inference-reliability-platform.git
+        targetRevision: main
+        path: charts/llama-8b
+        helm:
+          releaseName: llama
+          parameters:
+            - name: nodeGpus
+              value: '{{ index .metadata.labels "irp.io/gpu-count" }}'
+          valuesObject: {}
+      destination:
+        server: '{{ .server }}'
+        namespace: llama
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
