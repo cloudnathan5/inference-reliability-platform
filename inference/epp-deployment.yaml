@@ -1,3 +1,53 @@
+# EPP v1.5.0 removed the per-metric flags (--kv-cache-usage-percentage-metric
+# etc. now fail validation). Metric names are set per engine in the
+# EndpointPickerConfig instead. Plugins and scheduling profile mirror the
+# upstream epplib chart defaults; the only override is kvUsageSpec, because
+# vLLM 0.7.3 exports `vllm:gpu_cache_usage_perc` (the built-in vllm default
+# is the newer `vllm:kv_cache_usage_perc`).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llama-8b-epp-config
+  namespace: llama
+  labels:
+    app.kubernetes.io/name: llama-8b-epp
+data:
+  config.yaml: |
+    apiVersion: inference.networking.x-k8s.io/v1alpha1
+    kind: EndpointPickerConfig
+    plugins:
+      - type: queue-scorer
+      - type: kv-cache-utilization-scorer
+      - type: prefix-cache-scorer
+      - type: metrics-data-source
+        parameters:
+          scheme: "http"
+          path: "/metrics"
+      - type: core-metrics-extractor
+        parameters:
+          defaultEngine: "vllm"
+          engineConfigs:
+            - name: vllm
+              queuedRequestsSpec: "vllm:num_requests_waiting"
+              runningRequestsSpec: "vllm:num_requests_running"
+              kvUsageSpec: "vllm:gpu_cache_usage_perc"
+              loraSpec: "vllm:lora_requests_info"
+              cacheInfoSpec: "vllm:cache_config_info"
+    schedulingProfiles:
+      - name: default
+        plugins:
+          - pluginRef: queue-scorer
+            weight: 2
+          - pluginRef: kv-cache-utilization-scorer
+            weight: 2
+          - pluginRef: prefix-cache-scorer
+            weight: 3
+    dataLayer:
+      sources:
+        - pluginRef: metrics-data-source
+          extractors:
+            - pluginRef: core-metrics-extractor
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -32,8 +82,7 @@ spec:
             - --grpc-health-port=9003
             - --metrics-port=9090
             - --v=2
-            # vLLM 0.7.3 uses `gpu_cache_usage_perc`; EPP defaults are for newer vLLM.
-            - --kv-cache-usage-percentage-metric=vllm:gpu_cache_usage_perc
+            - --config-file=/etc/epp/config.yaml
           ports:
             - {containerPort: 9002, name: grpc,        protocol: TCP}
             - {containerPort: 9003, name: grpc-health, protocol: TCP}
@@ -56,6 +105,14 @@ spec:
           resources:
             requests: {cpu: 200m, memory: 256Mi}
             limits:   {memory: 512Mi}
+          volumeMounts:
+            - name: epp-config
+              mountPath: /etc/epp
+              readOnly: true
+      volumes:
+        - name: epp-config
+          configMap:
+            name: llama-8b-epp-config
 ---
 apiVersion: v1
 kind: Service
