@@ -29,7 +29,7 @@ how to send a request). Everything else lives here.
 | [**17 — CI/CD (GitHub Actions)**](17-ci-cd.md) | `ci.yml` (lint/test/render), `e2e.yml` (kind cluster), how to add a check |
 | [**18 — Operations runbook**](18-operations.md) | Day-2: rollouts, rollbacks, upgrades, incident triage per alert, GPU quarantine, cost levers |
 | [**19 — Extending the platform**](19-extending.md) | Add another model, another route, another dashboard, another eval, swap Llama for Mixtral, run on 2+ GPUs |
-| [**21 — Multi-GPU instance**](21-multi-gpu.md) | Layouts (data vs tensor parallel), values overlay, DCGM fields for NVLink/DCP, multi-GPU alerts and dashboard panels |
+| [**21 — One GPU or many**](21-multi-gpu.md) | GPU-count detection → chart auto-sizing, tensor parallel, DCGM fields for NVLink/DCP, multi-GPU alerts and dashboard panels |
 | [**20 — Making inference reliable (design notes)**](20-making-inference-reliable.md) | Beyond this repo: what else matters — request shaping, canary, saturation, capacity planning, chaos, safety, evaluation cadence |
 
 ## Screenshots

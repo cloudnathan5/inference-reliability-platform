@@ -1,18 +1,24 @@
 replicas: 1
 model: meta-llama/Meta-Llama-3-8B-Instruct
 image: vllm/vllm-openai:v0.7.3
-# GPUs per replica. Must be a multiple of tensorParallelSize
+# GPUs on the node. Don't edit here: bootstrap/install.sh detects it
+# (nvidia-smi) and labels the ArgoCD in-cluster Secret with
+# irp.io/gpu-count; apps/llama.yaml (an ApplicationSet) passes it in.
+# Replica ceiling and update strategy are derived from it — see
+# llama.maxReplicas / llama.strategy in templates/_helpers.tpl.
+nodeGpus: 1
+
+# GPUs per replica. Must be >= tensorParallelSize
 # (gpu == tensorParallelSize unless you also use pipeline parallelism).
 gpu: 1
 # vLLM --tensor-parallel-size. >1 shards one model across GPUs in a pod;
 # needs NVLink or PCIe P2P between them and a bigger shmSize (NCCL).
 tensorParallelSize: 1
 
-# Recreate is the only safe choice when every GPU is in use (a surge pod
-# would sit Pending). With a spare replica's worth of GPUs, use
-#   {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
-strategy:
-  type: Recreate
+# {} = auto: Recreate when only one replica fits on the node (a surge pod
+# would sit Pending forever), RollingUpdate maxSurge 1 / maxUnavailable 0
+# otherwise. Or give a full Deployment strategy object.
+strategy: {}
 
 enablePrefixCaching: false
 
@@ -69,10 +75,13 @@ serviceMonitor:
 autoscaling:
   enabled: true
   minReplicas: 1
-  maxReplicas: 1
+  # auto: nodeGpus / gpu - 1 (min 1) — one slot reserved for the rolling-
+  # update surge pod. Or an integer; render fails if it can't fit.
+  maxReplicas: auto
   idleCooldownSeconds: 300
   # In-flight (running + waiting) requests per replica before KEDA adds one.
-  targetInFlightPerReplica: 1
+  # Irrelevant on one GPU (min == max == 1).
+  targetInFlightPerReplica: 8
   prometheusUrl: http://kps-kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
 
 rolloutGate:

@@ -185,7 +185,7 @@ tests:
           content: --enable-prefix-caching
 
   # ────────── strategy — the "single-GPU forces Recreate" invariant ──────────
-  # (default only; values-multigpu.yaml overrides it — see multigpu_test.yaml)
+  # (default nodeGpus: 1; multi-GPU behaviour is in multigpu_test.yaml)
   - it: uses Recreate strategy by default (single-GPU cluster invariant)
     asserts:
       - equal:

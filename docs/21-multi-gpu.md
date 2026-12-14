@@ -1,61 +1,103 @@
-# 21 — Running on a multi-GPU instance
+# 21 — One GPU or many
 
-The launchable defaults to one GPU. This branch adds a **values overlay,
-DCGM metrics, alerts and dashboard panels** so the same stack runs
-correctly on a 2/4/8-GPU Brev instance. Nothing about bootstrap changes:
-`bootstrap/install.sh` is GPU-count agnostic, and the GPU Operator's
-device plugin advertises every GPU on the node automatically.
+The same `main` branch runs on a 1-GPU or an N-GPU Brev instance. Nothing
+is hand-tuned per instance:
+
+1. `bootstrap/install.sh` counts GPUs on the host (`nvidia-smi -L`;
+   override with `GPU_COUNT=N`) and labels ArgoCD's `in-cluster` cluster
+   Secret `irp.io/gpu-count=<N>`.
+2. `apps/llama.yaml` is an **ApplicationSet** whose cluster generator reads
+   that label and passes it to the chart as `nodeGpus`.
+3. The chart derives the replica ceiling and update strategy from
+   `nodeGpus` and `gpu` (GPUs per replica).
+4. DCGM metrics, alerts and dashboards work for any GPU count: the
+   multi-GPU panels and alerts stay empty or quiet on one GPU.
+
+Check what was detected:
 
 ```bash
+kubectl -n argocd get secret in-cluster -o jsonpath='{.metadata.labels.irp\.io/gpu-count}'
 kubectl get node -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}'
 ```
 
-## 1. Pick a layout
+Change it without re-bootstrapping (ArgoCD re-renders the `llama` app):
 
-| Layout | Use when | Values |
-|---|---|---|
-| **A. N replicas × 1 GPU** (data parallel) | Model fits one GPU (the default 7–8B) | `gpu: 1`, `autoscaling.maxReplicas: N-1`, RollingUpdate |
-| **B. 1 replica × N GPUs** (tensor parallel) | Model doesn't fit one GPU (70B) | `gpu: N`, `tensorParallelSize: N`, Recreate, `shmSize: 16Gi` |
-| C. mixed (e.g. 2 × 2 on 4 GPUs) | Big model *and* scale-out | `gpu: 2`, `tensorParallelSize: 2`, `maxReplicas: 2` |
-
-Layout A is the one that exercises the rest of the platform: with a single
-replica, the EPP has one endpoint to pick from and KEDA is pinned at
-`maxReplicas: 1`. With N replicas, the EPP's queue / KV-cache /
-prefix-cache scorers actually route, and KEDA actually scales.
-
-All of it lives in [`charts/llama-8b/values-multigpu.yaml`](../charts/llama-8b/values-multigpu.yaml),
-layered on top of `values.yaml` by `apps/llama.yaml`:
-
-```yaml
-helm:
-  releaseName: llama
-  valueFiles:
-    - values.yaml
-    - values-multigpu.yaml
+```bash
+kubectl -n argocd label secret in-cluster irp.io/gpu-count=4 --overwrite
 ```
 
-Remove the second entry to go back to the single-GPU shape.
+## 1. How the chart sizes itself
 
-### Chart knobs added
+`slots = nodeGpus / gpu` — how many replicas could fit on the node.
+
+| nodeGpus | gpu | slots | maxReplicas (auto) | strategy (auto) |
+|---|---|---|---|---|
+| 1 | 1 | 1 | 1 | Recreate — today's single-GPU shape |
+| 2 | 1 | 2 | 1 | RollingUpdate — the spare GPU makes updates zero-downtime |
+| 4 | 1 | 4 | 3 | RollingUpdate |
+| 8 | 1 | 8 | 7 | RollingUpdate |
+| 4 | 4 (TP 4) | 1 | 1 | Recreate |
+| 8 | 2 (TP 2) | 4 | 3 | RollingUpdate |
+
+One slot is always held back once there are two or more: it's where the
+`maxSurge: 1, maxUnavailable: 0` rollout pod lands, and it gives you
+headroom if a GPU falls off the bus (`GPUCountDropped`). With one slot,
+`Recreate` is the only strategy that can't deadlock.
+
+With several replicas, the rest of the platform starts doing real work:
+the EPP's queue / KV-cache / prefix-cache scorers route between replicas,
+and KEDA scales on `running + waiting` per replica
+(`autoscaling.targetInFlightPerReplica`, default 8).
+
+### Chart values
 
 | Value | Default | Effect |
 |---|---|---|
-| `tensorParallelSize` | `1` | Adds `--tensor-parallel-size` to vLLM (both the OTLP bash path and the plain `args` path). Template fails if `gpu < tensorParallelSize`. |
-| `strategy` | `{type: Recreate}` | Passed straight to the Deployment. Use RollingUpdate only if a whole replica's worth of GPUs is spare. |
-| `autoscaling.targetInFlightPerReplica` | `1` | KEDA threshold on `running + waiting` per replica. 1 is fine for the demo; 8–16 is realistic once there are several replicas. |
+| `nodeGpus` | `1` | Set by the ApplicationSet. Don't edit in `values.yaml`. |
+| `gpu` | `1` | GPUs per replica. Render fails if `gpu > nodeGpus`. |
+| `tensorParallelSize` | `1` | Adds `--tensor-parallel-size` to vLLM (OTLP bash path and plain `args` path). Render fails if `gpu < tensorParallelSize`. |
+| `autoscaling.maxReplicas` | `auto` | Or an integer; render fails if `maxReplicas × gpu > nodeGpus`. |
+| `strategy` | `{}` (auto) | Or a full Deployment strategy object. |
+| `autoscaling.targetInFlightPerReplica` | `8` | KEDA threshold. No effect when min = max = 1. |
 
-### Sizing rules
+### Tensor parallel (bigger model)
 
-- `maxReplicas × gpu` must be ≤ allocatable GPUs, or extra replicas sit
-  `Pending` and KEDA keeps trying.
-- With RollingUpdate, keep `gpu` GPUs free for the surge pod — hence
-  `maxReplicas: 3` on a 4-GPU node in the overlay.
-- `local-path` RWO is per-*node*, so replicas on the same node share the
-  HF cache PVC. Multi-node needs a shared storage class (see
-  [`19-extending.md`](19-extending.md)).
-- Tensor parallel: NCCL uses `/dev/shm` between ranks — 2Gi is not enough;
-  the Kyverno shm policy only checks that a memory `emptyDir` exists, not
-  its size.
+Model size is a deliberate choice, not something to auto-detect. Set it in
+`apps/llama.yaml` → `template.spec.source.helm.valuesObject`:
+
+```yaml
+valuesObject:
+  model: meta-llama/Llama-3.3-70B-Instruct
+  gpu: 4
+  tensorParallelSize: 4
+  shmSize: 16Gi            # NCCL uses /dev/shm between TP ranks
+  resources:
+    requests: {cpu: "16", memory: 64Gi}
+    limits: {memory: 128Gi}
+  persistence:
+    hfCache: {size: 400Gi}
+  probes:
+    startupFailureThreshold: 360
+```
+
+Needs NVLink or PCIe P2P between the GPUs. The Kyverno shm policy only
+checks that a memory `emptyDir` exists, not its size.
+
+### Storage
+
+`local-path` RWO is per-*node*, so replicas on one node share the HF cache
+PVC. Multi-node needs a shared storage class (see
+[`19-extending.md`](19-extending.md)).
+
+### Upgrading an existing instance
+
+`apps/llama.yaml` changed kind from Application to ApplicationSet. On a
+fresh bootstrap nothing special is needed. On an instance bootstrapped
+before this change, the `in-cluster` Secret doesn't exist yet, so the
+ApplicationSet generates nothing. Run the `kubectl apply` of the
+`in-cluster` Secret from `install.sh` (or re-run `install.sh`), then
+`kubectl -n argocd delete application llama --cascade=orphan` if the old
+Application lingers, so the ApplicationSet can own it.
 
 ## 2. DCGM on many GPUs
 
@@ -121,20 +163,7 @@ host — that's the machine image's job, not this repo's.
   pay for idle ones too), and the util-weighted "idle $/hr" panels keep
   averaging over all GPUs for the same reason.
 
-## 5. Deploying this branch
-
-ArgoCD Applications track `targetRevision: main`. To run the branch
-before merging, point the repo's Applications at it:
-
-```bash
-grep -l 'targetRevision: main' apps/*.yaml bootstrap/root-app.yaml \
-  | xargs sed -i 's/targetRevision: main/targetRevision: multi-gpu/'
-```
-
-…commit that on the branch (and revert it before merging), or merge to
-`main` once validated.
-
-## 6. Not covered here
+## 5. Not covered here
 
 - **Multi-node**: placement (`podAntiAffinity`), shared storage, and
   distributed Loki/Tempo — see [`19-extending.md`](19-extending.md).
@@ -142,4 +171,5 @@ grep -l 'targetRevision: main' apps/*.yaml bootstrap/root-app.yaml \
   one big GPU into several `nvidia.com/mig-*` resources. The chart would
   need to request the MIG resource name instead of `nvidia.com/gpu`.
 - **CI**: the kind e2e job stubs out the GPU. Multi-GPU coverage is the
-  helm-unittest suite `charts/llama-8b/tests/multigpu_test.yaml`.
+  helm-unittest suite `charts/llama-8b/tests/multigpu_test.yaml`
+  (1, 2, 4, 8 GPUs; TP; overrides; guard rails).
