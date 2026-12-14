@@ -120,7 +120,10 @@ spec:
             description: "Pod has been up >30 min without serving traffic. Model download stuck (HF token invalid?), OOM, or startup probe failing."
         - alert: VLLMGPUUnderutilized
           expr: |
-            avg(DCGM_FI_DEV_GPU_UTIL) < 20
+            # Only GPUs bound to inference pods. On a multi-GPU node, idle
+            # GPUs would drag a node-wide avg() down and page falsely.
+            # exported_* = the workload's labels (ServiceMonitor honorLabels: false).
+            avg(DCGM_FI_DEV_GPU_UTIL{exported_namespace="llama"}) < 20
             and on() sum(vllm:num_requests_waiting) > 5
           for: 10m
           labels:

@@ -76,6 +76,11 @@ Panels:
   uncorrectable (RMA).
 - **XID errors** — any non-zero is a hardware issue.
 
+Variables `Host` and `GPU` filter every panel. The **Multi-GPU** row adds
+a GPU → pod table, SM-active and tensor-core activity per GPU,
+tensor-parallel rank imbalance, NVLink throughput and errors, PCIe
+throughput and throttled-time %. See [`21-multi-gpu.md`](21-multi-gpu.md).
+
 ## `gateway.yaml` — Envoy proxy traffic
 
 **Use it when**: users report 5xx or connection issues, or you're
@@ -115,6 +120,11 @@ Panels:
   dashboard assumes an env variable `GPU_HOURLY_COST` (edit the panel to
   set your rate).
 - **GPU-hours consumed** — over the time range.
+
+`$gpu_count` is a query variable, `count(DCGM_FI_DEV_GPU_UTIL)`: every
+GPU on the instance, busy or idle, since all of them are billed.
+`$gpu_hour_cost` is still a constant — set it to your instance's per-GPU
+rate.
 
 Nothing in the dashboard actually pays your bill — it's a proxy. Pair
 with cloud-cost export for real numbers.

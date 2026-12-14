@@ -151,10 +151,14 @@ data:
           },
           {
             "name": "gpu_count",
-            "type": "constant",
-            "label": "# GPUs",
-            "query": "1",
-            "current": {"text": "1", "value": "1"}
+            "type": "query",
+            "label": "# GPUs (billed)",
+            "description": "Every GPU on the instance is billed, busy or idle, so this counts all GPUs DCGM reports rather than only those bound to inference pods.",
+            "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "query": {"query": "query_result(count(DCGM_FI_DEV_GPU_UTIL))", "refId": "PrometheusVariableQueryEditor-VariableQuery"},
+            "regex": "/^\\{\\}\\s+(\\d+)/",
+            "refresh": 2,
+            "hide": 0
           }
         ]
       },

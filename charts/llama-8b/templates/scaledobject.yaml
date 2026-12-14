@@ -25,7 +25,7 @@ spec:
       metadata:
         serverAddress: {{ .Values.autoscaling.prometheusUrl }}
         metricName: vllm_num_requests_running
-        threshold: "1"
+        threshold: {{ .Values.autoscaling.targetInFlightPerReplica | quote }}
         query: |
           sum(vllm:num_requests_running{model_name=~".*"}) +
           sum(vllm:num_requests_waiting{model_name=~".*"})

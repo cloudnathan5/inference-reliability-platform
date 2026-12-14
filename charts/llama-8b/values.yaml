@@ -1,7 +1,18 @@
 replicas: 1
 model: meta-llama/Meta-Llama-3-8B-Instruct
 image: vllm/vllm-openai:v0.7.3
+# GPUs per replica. Must be a multiple of tensorParallelSize
+# (gpu == tensorParallelSize unless you also use pipeline parallelism).
 gpu: 1
+# vLLM --tensor-parallel-size. >1 shards one model across GPUs in a pod;
+# needs NVLink or PCIe P2P between them and a bigger shmSize (NCCL).
+tensorParallelSize: 1
+
+# Recreate is the only safe choice when every GPU is in use (a surge pod
+# would sit Pending). With a spare replica's worth of GPUs, use
+#   {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+strategy:
+  type: Recreate
 
 enablePrefixCaching: false
 
@@ -60,6 +71,8 @@ autoscaling:
   minReplicas: 1
   maxReplicas: 1
   idleCooldownSeconds: 300
+  # In-flight (running + waiting) requests per replica before KEDA adds one.
+  targetInFlightPerReplica: 1
   prometheusUrl: http://kps-kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
 
 rolloutGate:

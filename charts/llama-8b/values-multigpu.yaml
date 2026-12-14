@@ -1,0 +1,48 @@
+# Overlay for multi-GPU nodes. Layered on top of values.yaml by
+# apps/llama.yaml (helm.valueFiles). Pick ONE layout and size it to the
+# node: replicas × gpu must be <= allocatable nvidia.com/gpu, and
+# maxReplicas × gpu must be too.
+#
+# Check allocatable GPUs:
+#   kubectl get node -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}'
+#
+# ── Layout A (default here): N replicas × 1 GPU — data parallel ──────────
+# Best for a 7–8B model. KEDA scales replicas, the EPP routes between them
+# on queue depth / KV-cache / prefix-cache, and a spare GPU allows
+# zero-downtime RollingUpdate.
+gpu: 1
+tensorParallelSize: 1
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3            # leave 1 GPU free for the rolling-update surge pod (4-GPU node)
+  targetInFlightPerReplica: 8
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+# ── Layout B: 1 replica × N GPUs — tensor parallel ───────────────────────
+# For models that don't fit one GPU (e.g. 70B on 4× H100). Uncomment and
+# replace the block above:
+#
+# model: meta-llama/Llama-3.3-70B-Instruct
+# gpu: 4
+# tensorParallelSize: 4
+# autoscaling:
+#   minReplicas: 1
+#   maxReplicas: 1
+# strategy:
+#   type: Recreate          # no spare GPUs for a surge pod
+# shmSize: 16Gi             # NCCL uses /dev/shm between TP ranks
+# resources:
+#   requests: {cpu: "16", memory: 64Gi}
+#   limits: {memory: 128Gi}
+# persistence:
+#   hfCache: {size: 400Gi}
+# probes:
+#   startupFailureThreshold: 360   # 60 min: 140 GB download + load
+# rolloutGate:
+#   maxP95TtftSeconds: 6.0

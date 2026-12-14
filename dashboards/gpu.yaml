@@ -19,7 +19,7 @@ data:
           "title": "GPU count",
           "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
           "id": 1,
-          "targets": [{"expr": "count(DCGM_FI_DEV_GPU_UTIL)", "refId": "A"}],
+          "targets": [{"expr": "count(DCGM_FI_DEV_GPU_UTIL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "short"}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value"}
         },
@@ -28,7 +28,7 @@ data:
           "title": "SM util (max)",
           "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
           "id": 2,
-          "targets": [{"expr": "max(DCGM_FI_DEV_GPU_UTIL)", "refId": "A"}],
+          "targets": [{"expr": "max(DCGM_FI_DEV_GPU_UTIL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 80}, {"color": "red", "value": 95}]}}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value", "graphMode": "area"}
         },
@@ -37,7 +37,7 @@ data:
           "title": "GPU mem used",
           "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
           "id": 3,
-          "targets": [{"expr": "max(DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) * 100", "refId": "A"}],
+          "targets": [{"expr": "max(DCGM_FI_DEV_FB_USED{Hostname=~\"$Hostname\", gpu=~\"$gpu\"} / (DCGM_FI_DEV_FB_USED{Hostname=~\"$Hostname\", gpu=~\"$gpu\"} + DCGM_FI_DEV_FB_FREE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})) * 100", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 85}, {"color": "red", "value": 95}]}}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value", "graphMode": "area"}
         },
@@ -46,7 +46,7 @@ data:
           "title": "Temp (max)",
           "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
           "id": 4,
-          "targets": [{"expr": "max(DCGM_FI_DEV_GPU_TEMP)", "refId": "A"}],
+          "targets": [{"expr": "max(DCGM_FI_DEV_GPU_TEMP{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "celsius", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 80}, {"color": "red", "value": 85}]}}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value", "graphMode": "area"}
         },
@@ -55,7 +55,7 @@ data:
           "title": "Power (max)",
           "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
           "id": 5,
-          "targets": [{"expr": "max(DCGM_FI_DEV_POWER_USAGE)", "refId": "A"}],
+          "targets": [{"expr": "max(DCGM_FI_DEV_POWER_USAGE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "watt"}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value", "graphMode": "area"}
         },
@@ -64,7 +64,7 @@ data:
           "title": "XID errors (24h)",
           "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
           "id": 6,
-          "targets": [{"expr": "sum(increase(DCGM_FI_DEV_XID_ERRORS[24h]))", "refId": "A"}],
+          "targets": [{"expr": "sum(increase(DCGM_FI_DEV_XID_ERRORS{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[24h]))", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value"}
         },
@@ -73,7 +73,7 @@ data:
           "title": "SM utilization",
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
           "id": 7,
-          "targets": [{"expr": "DCGM_FI_DEV_GPU_UTIL", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
+          "targets": [{"expr": "DCGM_FI_DEV_GPU_UTIL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 15}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
         },
@@ -82,7 +82,7 @@ data:
           "title": "Memory copy utilization",
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
           "id": 8,
-          "targets": [{"expr": "DCGM_FI_DEV_MEM_COPY_UTIL", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
+          "targets": [{"expr": "DCGM_FI_DEV_MEM_COPY_UTIL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 15}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
         },
@@ -92,8 +92,8 @@ data:
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
           "id": 9,
           "targets": [
-            {"expr": "DCGM_FI_DEV_FB_USED * 1024 * 1024", "legendFormat": "used gpu {{gpu}}", "refId": "A"},
-            {"expr": "(DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) * 1024 * 1024", "legendFormat": "total gpu {{gpu}}", "refId": "B"}
+            {"expr": "DCGM_FI_DEV_FB_USED{Hostname=~\"$Hostname\", gpu=~\"$gpu\"} * 1024 * 1024", "legendFormat": "used gpu {{gpu}}", "refId": "A"},
+            {"expr": "(DCGM_FI_DEV_FB_USED{Hostname=~\"$Hostname\", gpu=~\"$gpu\"} + DCGM_FI_DEV_FB_FREE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}) * 1024 * 1024", "legendFormat": "total gpu {{gpu}}", "refId": "B"}
           ],
           "fieldConfig": {"defaults": {"unit": "bytes", "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
@@ -103,7 +103,7 @@ data:
           "title": "Power draw",
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
           "id": 10,
-          "targets": [{"expr": "DCGM_FI_DEV_POWER_USAGE", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
+          "targets": [{"expr": "DCGM_FI_DEV_POWER_USAGE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "watt", "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 15}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
         },
@@ -112,7 +112,7 @@ data:
           "title": "Temperature",
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
           "id": 11,
-          "targets": [{"expr": "DCGM_FI_DEV_GPU_TEMP", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
+          "targets": [{"expr": "DCGM_FI_DEV_GPU_TEMP{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "celsius", "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
         },
@@ -122,8 +122,8 @@ data:
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
           "id": 12,
           "targets": [
-            {"expr": "DCGM_FI_DEV_SM_CLOCK", "legendFormat": "SM gpu {{gpu}}", "refId": "A"},
-            {"expr": "DCGM_FI_DEV_MEM_CLOCK", "legendFormat": "mem gpu {{gpu}}", "refId": "B"}
+            {"expr": "DCGM_FI_DEV_SM_CLOCK{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "SM gpu {{gpu}}", "refId": "A"},
+            {"expr": "DCGM_FI_DEV_MEM_CLOCK{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "mem gpu {{gpu}}", "refId": "B"}
           ],
           "fieldConfig": {"defaults": {"unit": "rothz", "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
@@ -133,7 +133,7 @@ data:
           "title": "XID errors",
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 28},
           "id": 13,
-          "targets": [{"expr": "increase(DCGM_FI_DEV_XID_ERRORS[5m])", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
+          "targets": [{"expr": "increase(DCGM_FI_DEV_XID_ERRORS{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "gpu {{gpu}} @ {{Hostname}}", "refId": "A"}],
           "fieldConfig": {"defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 100}, "color": {"mode": "fixed", "fixedColor": "red"}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["sum"]}, "tooltip": {"mode": "multi"}}
         },
@@ -143,20 +143,29 @@ data:
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 28},
           "id": 14,
           "targets": [
-            {"expr": "increase(DCGM_FI_DEV_ECC_SBE_VOL_TOTAL[5m])", "legendFormat": "SBE gpu {{gpu}}", "refId": "A"},
-            {"expr": "increase(DCGM_FI_DEV_ECC_DBE_VOL_TOTAL[5m])", "legendFormat": "DBE gpu {{gpu}}", "refId": "B"}
+            {"expr": "increase(DCGM_FI_DEV_ECC_SBE_VOL_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "SBE gpu {{gpu}}", "refId": "A"},
+            {"expr": "increase(DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "DBE gpu {{gpu}}", "refId": "B"}
           ],
           "fieldConfig": {"defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 100}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["sum"]}, "tooltip": {"mode": "multi"}}
-        }
+        },
+        {"type": "row", "title": "Multi-GPU: placement, compute, interconnect", "gridPos": {"h": 1, "w": 24, "x": 0, "y": 36}, "id": 15, "collapsed": false, "panels": []},
+        {"type": "table", "title": "GPU → pod assignment", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 37}, "id": 16, "description": "Which pod holds which GPU (from the kubelet pod-resources API). Empty pod = idle GPU. exported_* labels are the workload's, renamed because the DCGM ServiceMonitor uses honorLabels: false.", "targets": [{"expr": "max by (Hostname, gpu, modelName, exported_namespace, exported_pod) (DCGM_FI_DEV_FB_USED{Hostname=~\"$Hostname\", gpu=~\"$gpu\"})", "format": "table", "instant": true, "refId": "A"}], "fieldConfig": {"defaults": {"unit": "decmbytes"}}, "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"exported_namespace": "namespace", "exported_pod": "pod", "modelName": "model", "Value": "FB used"}}}], "options": {"showHeader": true, "sortBy": [{"displayName": "gpu"}]}},
+        {"type": "timeseries", "title": "SM active per GPU (DCP)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 37}, "id": 17, "targets": [{"expr": "DCGM_FI_PROF_SM_ACTIVE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} {{exported_pod}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "Tensor core active per GPU (DCP)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 45}, "id": 18, "targets": [{"expr": "DCGM_FI_PROF_PIPE_TENSOR_ACTIVE{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "gpu {{gpu}} {{exported_pod}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "Tensor-parallel rank imbalance (SM-active spread per pod)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 45}, "id": 19, "targets": [{"expr": "max by (exported_pod) (DCGM_FI_PROF_SM_ACTIVE{Hostname=~\"$Hostname\", gpu=~\"$gpu\", exported_namespace=\"llama\"}) - min by (exported_pod) (DCGM_FI_PROF_SM_ACTIVE{Hostname=~\"$Hostname\", gpu=~\"$gpu\", exported_namespace=\"llama\"})", "legendFormat": "{{exported_pod}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.3}]}, "custom": {"thresholdsStyle": {"mode": "line"}}}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "NVLink throughput (DCP)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 53}, "id": 20, "targets": [{"expr": "DCGM_FI_PROF_NVLINK_TX_BYTES{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "tx gpu {{gpu}}", "refId": "A"}, {"expr": "DCGM_FI_PROF_NVLINK_RX_BYTES{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "rx gpu {{gpu}}", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "Bps"}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "NVLink errors", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 53}, "id": 21, "targets": [{"expr": "increase(DCGM_FI_DEV_NVLINK_CRC_FLIT_ERROR_COUNT_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "CRC flit gpu {{gpu}}", "refId": "A"}, {"expr": "increase(DCGM_FI_DEV_NVLINK_CRC_DATA_ERROR_COUNT_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "CRC data gpu {{gpu}}", "refId": "B"}, {"expr": "increase(DCGM_FI_DEV_NVLINK_REPLAY_ERROR_COUNT_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "replay gpu {{gpu}}", "refId": "C"}, {"expr": "increase(DCGM_FI_DEV_NVLINK_RECOVERY_ERROR_COUNT_TOTAL{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m])", "legendFormat": "recovery gpu {{gpu}}", "refId": "D"}], "fieldConfig": {"defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 100}}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "PCIe throughput (DCP)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 61}, "id": 22, "targets": [{"expr": "DCGM_FI_PROF_PCIE_TX_BYTES{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "tx gpu {{gpu}}", "refId": "A"}, {"expr": "DCGM_FI_PROF_PCIE_RX_BYTES{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}", "legendFormat": "rx gpu {{gpu}}", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "Bps"}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}},
+        {"type": "timeseries", "title": "Throttled time (% of wall clock)", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 61}, "id": 23, "targets": [{"expr": "rate(DCGM_FI_DEV_THERMAL_VIOLATION{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m]) / 1e6", "legendFormat": "thermal gpu {{gpu}}", "refId": "A"}, {"expr": "rate(DCGM_FI_DEV_POWER_VIOLATION{Hostname=~\"$Hostname\", gpu=~\"$gpu\"}[5m]) / 1e6", "legendFormat": "power gpu {{gpu}}", "refId": "B"}], "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0}}, "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}}
       ],
       "refresh": "30s",
       "schemaVersion": 39,
       "tags": ["gpu", "dcgm", "nvidia"],
-      "templating": {"list": []},
+      "templating": {"list": [{"name": "Hostname", "label": "Host", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": {"query": "label_values(DCGM_FI_DEV_GPU_UTIL, Hostname)", "refId": "PrometheusVariableQueryEditor-VariableQuery"}, "includeAll": true, "allValue": ".*", "multi": true, "current": {"selected": true, "text": ["All"], "value": ["$__all"]}, "refresh": 2, "sort": 3}, {"name": "gpu", "label": "GPU", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": {"query": "label_values(DCGM_FI_DEV_GPU_UTIL{Hostname=~\"$Hostname\"}, gpu)", "refId": "PrometheusVariableQueryEditor-VariableQuery"}, "includeAll": true, "allValue": ".*", "multi": true, "current": {"selected": true, "text": ["All"], "value": ["$__all"]}, "refresh": 2, "sort": 3}]},
       "time": {"from": "now-30m", "to": "now"},
       "timezone": "browser",
       "title": "NVIDIA GPU (DCGM)",
       "uid": "nvidia-gpu-dcgm",
-      "version": 1
+      "version": 2
     }

@@ -13,6 +13,11 @@ spec:
     path: charts/llama-8b
     helm:
       releaseName: llama
+      # Multi-GPU node: layer the overlay on top of the single-GPU defaults.
+      # Drop values-multigpu.yaml to go back to the 1-GPU launchable shape.
+      valueFiles:
+        - values.yaml
+        - values-multigpu.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: llama
