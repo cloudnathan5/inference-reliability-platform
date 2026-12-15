@@ -74,6 +74,17 @@ for _ in $(seq 60); do
   [[ "$alloc" -ge 1 ]] && break; sleep 10
 done
 check "node allocatable nvidia.com/gpu = $alloc (want $GPUS)" [ "$alloc" = "$GPUS" ]
+if [[ "$alloc" != "$GPUS" ]]; then
+  info "device plugin: $(kubectl -n gpu-operator get pods -l app=nvidia-device-plugin-daemonset --no-headers 2>/dev/null | awk '{print $1, $3}')"
+  kubectl -n gpu-operator logs ds/nvidia-device-plugin-daemonset --all-containers --tail=200 2>/dev/null \
+    | grep -iE 'error|fail|E[0-9]{4} ' | tail -3 | cut -c1-200 | sed 's/^/         /'
+  if kubectl -n gpu-operator logs ds/nvidia-device-plugin-daemonset --all-containers --tail=200 2>/dev/null | grep -q 'too many open files'; then
+    info "-> inotify limit exhausted: run ./bootstrap/host-prep.sh (raises it), then"
+    info "   kubectl -n gpu-operator delete pod -l app=nvidia-device-plugin-daemonset"
+  fi
+  mig=$(nvidia-smi --query-gpu=mig.mode.current --format=csv,noheader 2>/dev/null | grep -c Enabled)
+  [[ "${mig:-0}" -gt 0 ]] && info "-> MIG is enabled on $mig GPU(s): disable it (sudo nvidia-smi -mig 0) and reboot"
+fi
 label=$(kubectl -n argocd get secret in-cluster -o jsonpath='{.metadata.labels.irp\.io/gpu-count}' 2>/dev/null)
 check "ArgoCD in-cluster Secret label irp.io/gpu-count = '${label}'" [ "$label" = "$GPUS" ]
 

@@ -30,6 +30,19 @@ if snap list microk8s >/dev/null 2>&1 && snap services microk8s 2>/dev/null | gr
 fi
 ok "not running"
 
+step "inotify limits"
+# Ubuntu's default of 128 inotify instances runs out with this many pods;
+# the NVIDIA device plugin then crash-loops with "failed to create FS
+# watcher ... too many open files" and the node advertises 0 GPUs.
+cur_inst=$(sysctl -n fs.inotify.max_user_instances); cur_watch=$(sysctl -n fs.inotify.max_user_watches)
+want_inst=$(( cur_inst > 8192 ? cur_inst : 8192 )); want_watch=$(( cur_watch > 524288 ? cur_watch : 524288 ))
+if (( cur_inst < want_inst || cur_watch < want_watch )); then
+  printf 'fs.inotify.max_user_instances = %s\nfs.inotify.max_user_watches = %s\n' "$want_inst" "$want_watch" \
+    | sudo tee /etc/sysctl.d/99-inotify.conf >/dev/null
+  sudo sysctl -q --system
+fi
+ok "max_user_instances=$(sysctl -n fs.inotify.max_user_instances) max_user_watches=$(sysctl -n fs.inotify.max_user_watches)"
+
 step "k3s"
 restart_k3s=0
 if ! command -v k3s >/dev/null; then

@@ -288,6 +288,16 @@ echo 'export KUBECONFIG=~/.kube/config' >> ~/.bashrc
 kubectl get nodes
 ```
 
+Raise the inotify limits. Ubuntu's default (128 instances) runs out with
+this many pods, and the NVIDIA device plugin then crash-loops with
+`failed to create FS watcher ... too many open files`, so the node
+advertises 0 GPUs and vLLM stays Pending:
+
+```bash
+printf 'fs.inotify.max_user_instances = 8192\nfs.inotify.max_user_watches = 524288\n' | \
+  sudo tee /etc/sysctl.d/99-inotify.conf && sudo sysctl --system
+```
+
 Install NVIDIA container toolkit so k3s picks up the `nvidia` runtime:
 
 ```bash
