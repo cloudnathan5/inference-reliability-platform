@@ -240,6 +240,20 @@ Details: [`docs/03-bootstrap-and-gitops.md`](docs/03-bootstrap-and-gitops.md).
 
 ### 1. Host prep
 
+**Shortcut for a new machine:** the three scripts below do everything in
+this section and the next, then check the result end to end (GPU sizing,
+ArgoCD, DCGM metrics, alerts, dashboards, inference). `--rollout` (2+ GPUs)
+also restarts vLLM under load and reports failed and cut-off requests.
+
+```bash
+./bootstrap/host-prep.sh          # k3s, helm, kubeconfig, NVIDIA toolkit (idempotent)
+export KUBECONFIG=~/.kube/config GITHUB_TOKEN=... HF_TOKEN=...
+./bootstrap/install.sh
+./bootstrap/verify.sh --rollout   # exit code 0 = all checks passed
+```
+
+The manual steps follow.
+
 Some Brev images ship with **microk8s** already running. Its `kubelite`
 holds the controller-manager/scheduler ports (10257/10259), so k3s
 crash-loops (`bind: address already in use` in `journalctl -u k3s`) and
