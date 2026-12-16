@@ -48,7 +48,7 @@ spec:
             apt-get update -qq
             apt-get install -qq -y --no-install-recommends git jq >/dev/null
             git clone --depth 1 --branch v0.9.2 https://github.com/vllm-project/vllm.git /tmp/vllm
-            pip install --quiet --root-user-action=ignore pandas Pillow datasets
+            pip install --quiet --root-user-action=ignore pandas Pillow "datasets==3.6.0" "huggingface-hub>=0.30.0,<1.0"
             cd /tmp/vllm/benchmarks
 
             python3 benchmark_serving.py \
