@@ -7,9 +7,10 @@ metadata:
     policies.kyverno.io/category: Observability
     policies.kyverno.io/severity: medium
     policies.kyverno.io/description: >-
-      kube-prometheus-stack's Prometheus uses serviceMonitorSelector to pick up
-      only ServiceMonitors labelled `release: kps`. Without the label the
-      target is defined but never scraped, so the failure is silent.
+      Keep ServiceMonitors labelled `release: kps` for selector consistency
+      with Helm-managed Prometheus stacks (though this cluster sets
+      serviceMonitorSelectorNilUsesHelmValues: false so unlabelled ones are
+      still scraped).
 spec:
   admission: true
   background: true
@@ -25,7 +26,7 @@ spec:
         message: >-
           ServiceMonitor "{{ request.object.metadata.name }}" in ns
           "{{ request.object.metadata.namespace }}" is missing the label
-          `release: kps`. kube-prometheus-stack will not scrape it.
+          `release: kps` (recommended for selector consistency).
         pattern:
           metadata:
             labels:

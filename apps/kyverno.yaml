@@ -32,6 +32,13 @@ spec:
             requests: {cpu: 20m, memory: 32Mi}
         webhooksCleanup:
           enabled: true
+          image:
+            repository: bitnamilegacy/kubectl
+            tag: "1.30.2"
+        policyReportsCleanup:
+          image:
+            repository: bitnamilegacy/kubectl
+            tag: "1.30.2"
   syncPolicy:
     automated:
       prune: true

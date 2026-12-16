@@ -20,6 +20,10 @@ spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 300
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "llama.name" . }}-rollout-gate
+        app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       restartPolicy: Never
       serviceAccountName: {{ include "llama.fullname" . }}-rollout-gate
@@ -49,6 +53,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.apiKey.existingSecret }}
                   key: {{ .Values.apiKey.secretKey }}
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.apiKey.existingSecret }}
+                  key: {{ .Values.apiKey.secretKey }}
             {{- end }}
             - name: HUGGING_FACE_HUB_TOKEN
               valueFrom:
@@ -59,13 +68,19 @@ spec:
             - |
               set -euo pipefail
               echo ">>> waiting for {{ include "llama.fullname" . }} to be ready..."
+              ready=0
               for i in $(seq 1 60); do
                 if curl -sf ${VLLM_API_KEY:+-H "Authorization: Bearer $VLLM_API_KEY"} "$BASE_URL/health" >/dev/null; then
                   echo "vLLM ready"
+                  ready=1
                   break
                 fi
                 sleep 10
               done
+              if [ "$ready" -ne 1 ]; then
+                echo "FAIL: vLLM did not become ready within 600s"
+                exit 1
+              fi
 
               apt-get update -qq
               apt-get install -qq -y --no-install-recommends git jq >/dev/null
@@ -88,20 +103,25 @@ spec:
                 --metric-percentiles 50,95,99 \
                 --save-result \
                 --result-dir /tmp \
-                --result-filename result.json \
-                ${VLLM_API_KEY:+--metadata "api_key=$VLLM_API_KEY"}
+                --result-filename result.json
 
               echo ">>> results:"
-              cat /tmp/result.json | jq '{p95_ttft_ms, p95_e2el_ms, num_prompts, errors: (.errors // 0), completed}'
+              jq '{p95_ttft_ms, p95_e2el_ms, num_prompts, completed, errors: ((.num_prompts // 0) - (.completed // 0))}' /tmp/result.json
 
-              P95_TTFT=$(jq -r '.p95_ttft_ms / 1000' /tmp/result.json)
-              ERRORS=$(jq -r '(.errors // 0) / .num_prompts' /tmp/result.json)
+              COMPLETED=$(jq -r '.completed // 0' /tmp/result.json)
+              P95_TTFT=$(jq -r 'if .p95_ttft_ms != null then (.p95_ttft_ms / 1000) else empty end' /tmp/result.json)
+              ERRORS=$(jq -r 'if (.num_prompts // 0) > 0 then (((.num_prompts // 0) - (.completed // 0)) / .num_prompts) else 1 end' /tmp/result.json)
 
               fail=0
-              awk -v p="$P95_TTFT" -v m="$MAX_P95_TTFT" 'BEGIN{exit !(p > m)}' && {
-                echo "FAIL: p95 TTFT ${P95_TTFT}s > threshold ${MAX_P95_TTFT}s"
+              if [ "$COMPLETED" -eq 0 ] || [ -z "$P95_TTFT" ]; then
+                echo "FAIL: benchmark completed 0 requests or p95_ttft_ms missing"
                 fail=1
-              }
+              else
+                awk -v p="$P95_TTFT" -v m="$MAX_P95_TTFT" 'BEGIN{exit !(p > m)}' && {
+                  echo "FAIL: p95 TTFT ${P95_TTFT}s > threshold ${MAX_P95_TTFT}s"
+                  fail=1
+                }
+              fi
               awk -v e="$ERRORS" -v m="$MAX_ERROR_RATE" 'BEGIN{exit !(e > m)}' && {
                 echo "FAIL: error rate ${ERRORS} > threshold ${MAX_ERROR_RATE}"
                 fail=1

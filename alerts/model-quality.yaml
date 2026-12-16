@@ -11,7 +11,7 @@ spec:
       interval: 1m
       rules:
         - alert: ModelQualityLowOverallPassRate
-          expr: min(model_eval_pass_rate{category="_all"}) < 0.70
+          expr: min by (model) (model_eval_pass_rate{category="_all"}) < 0.70
           for: 30m
           labels:
             severity: warning
@@ -22,7 +22,7 @@ spec:
         - alert: ModelQualityCategoryRegressed
           expr: |
             (min by (category, model) (model_eval_pass_rate{category!="_all"}) < 0.50)
-            and on()
+            and on(category, model)
             (min by (category, model) (model_eval_pass_rate{category!="_all"} offset 24h) >= 0.50)
           for: 1h
           labels:
@@ -41,7 +41,7 @@ spec:
             summary: "No model-quality eval run in >12h"
             description: "CronWorkflow `model-quality-eval` hasn't reported metrics. Check `kubectl -n argo get cronworkflow model-quality-eval` and Pushgateway `pushgateway-prometheus-pushgateway.monitoring:9091`."
         - alert: ModelEvalLatencyHigh
-          expr: max(model_eval_latency_seconds{category!="_all"}) > 15
+          expr: max by (category, model) (model_eval_latency_seconds{category!="_all"}) > 15
           for: 30m
           labels:
             severity: warning

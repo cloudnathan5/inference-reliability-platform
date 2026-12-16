@@ -46,7 +46,7 @@ data:
           "title": "Success rate",
           "gridPos": {"h": 4, "w": 3, "x": 9, "y": 0},
           "id": 4,
-          "targets": [{"expr": "sum(rate(vllm:request_success_total{model_name=~\"$model\"}[5m])) / clamp_min(sum(rate(vllm:e2e_request_latency_seconds_count{model_name=~\"$model\"}[5m])), 0.0001)", "refId": "A"}],
+          "targets": [{"expr": "sum(rate(vllm:request_success_total{model_name=~\"$model\", finished_reason!=\"abort\"}[5m])) / clamp_min(sum(rate(vllm:request_success_total{model_name=~\"$model\"}[5m])), 0.0001)", "refId": "A"}],
           "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 0.99}, {"color": "green", "value": 0.999}]}, "unit": "percentunit", "max": 1, "min": 0, "decimals": 3}},
           "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "textMode": "auto", "colorMode": "value", "graphMode": "area"}
         },
@@ -194,7 +194,7 @@ data:
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 36},
           "id": 17,
           "targets": [
-            {"expr": "(sum(rate(vllm:e2e_request_latency_seconds_count{model_name=~\"$model\"}[5m])) - sum(rate(vllm:request_success_total{model_name=~\"$model\"}[5m]))) / clamp_min(sum(rate(vllm:e2e_request_latency_seconds_count{model_name=~\"$model\"}[5m])), 0.0001)", "legendFormat": "error rate", "refId": "A"}
+            {"expr": "(sum(rate(vllm:request_success_total{model_name=~\"$model\", finished_reason=\"abort\"}[5m])) or vector(0)) / clamp_min(sum(rate(vllm:request_success_total{model_name=~\"$model\"}[5m])), 0.0001)", "legendFormat": "error rate", "refId": "A"}
           ],
           "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 20}, "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.001}, {"color": "red", "value": 0.01}]}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}
@@ -205,8 +205,8 @@ data:
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 36},
           "id": 18,
           "targets": [
-            {"expr": "sum(rate(vllm:request_success_total{model_name=~\"$model\"}[1m]))", "legendFormat": "success/s", "refId": "A"},
-            {"expr": "sum(rate(vllm:e2e_request_latency_seconds_count{model_name=~\"$model\"}[1m])) - sum(rate(vllm:request_success_total{model_name=~\"$model\"}[1m]))", "legendFormat": "failure/s", "refId": "B"}
+            {"expr": "sum(rate(vllm:request_success_total{model_name=~\"$model\", finished_reason!=\"abort\"}[1m]))", "legendFormat": "success/s", "refId": "A"},
+            {"expr": "sum(rate(vllm:request_success_total{model_name=~\"$model\", finished_reason=\"abort\"}[1m])) or vector(0)", "legendFormat": "aborted/s", "refId": "B"}
           ],
           "fieldConfig": {"defaults": {"unit": "reqps", "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 20, "stacking": {"mode": "normal"}}}},
           "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi"}}

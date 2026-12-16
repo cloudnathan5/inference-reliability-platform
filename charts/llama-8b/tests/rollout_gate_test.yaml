@@ -76,6 +76,25 @@ tests:
             name: BASE_URL
             value: "http://llama-llama-8b.llama.svc.cluster.local:8000"
 
+  - it: rollout-gate sets pod labels and passes OPENAI_API_KEY without leaking key via --metadata
+    template: rollout-gate-job.yaml
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: llama-8b-rollout-gate
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPENAI_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: vllm-api-key
+                key: token
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "--metadata.*api_key"
+
   - it: rollout-gate can be disabled cleanly
     template: rollout-gate-job.yaml
     set:

@@ -29,7 +29,7 @@ spec:
             enableFeatures:
               - remote-write-receiver
               - exemplar-storage
-            retention: 6h
+            retention: 48h
             enableAdminAPI: true
             resources:
               requests:
@@ -111,6 +111,14 @@ spec:
           enabled: true
         nodeExporter:
           enabled: true
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeProxy:
+          enabled: false
+        kubeEtcd:
+          enabled: false
   syncPolicy:
     automated:
       prune: true

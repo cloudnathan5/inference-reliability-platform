@@ -11,7 +11,7 @@ spec:
       interval: 30s
       rules:
         - alert: GPUXIDError
-          expr: increase(DCGM_FI_DEV_XID_ERRORS[5m]) > 0
+          expr: max_over_time(DCGM_FI_DEV_XID_ERRORS[5m]) > 0
           for: 0m
           labels:
             severity: critical

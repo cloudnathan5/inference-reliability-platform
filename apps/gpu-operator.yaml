@@ -116,6 +116,8 @@ spec:
             enabled: true
             interval: 15s
             honorLabels: false
+            additionalLabels:
+              release: kps
   syncPolicy:
     automated:
       prune: true

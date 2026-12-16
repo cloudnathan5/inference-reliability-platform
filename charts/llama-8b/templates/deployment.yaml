@@ -31,11 +31,11 @@ spec:
             - -c
             - |
               pip install --no-cache-dir --quiet \
-                opentelemetry-api \
-                opentelemetry-sdk \
-                opentelemetry-exporter-otlp \
-                opentelemetry-semantic-conventions \
-                hf_transfer
+                opentelemetry-api==1.46.1 \
+                opentelemetry-sdk==1.46.1 \
+                opentelemetry-exporter-otlp==1.46.1 \
+                opentelemetry-semantic-conventions==0.67b1 \
+                hf_transfer==0.1.9
               args=(
                 --model "{{ .Values.model }}"
                 {{- if gt (int .Values.tensorParallelSize) 1 }}
@@ -87,7 +87,7 @@ spec:
                 command:
                   - /bin/sh
                   - -c
-                  - "sleep {{ .Values.preStopSleepSeconds }} && kill -TERM 1"
+                  - "sleep {{ .Values.preStopSleepSeconds }}"
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10

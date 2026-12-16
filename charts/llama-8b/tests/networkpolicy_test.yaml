@@ -68,6 +68,25 @@ tests:
               matchLabels:
                 kubernetes.io/metadata.name: argo
 
+  - it: allows rollout-gate pod ingress and renders rollout-gate egress policy
+    asserts:
+      - contains:
+          path: spec.ingress[3].from
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: llama-8b-rollout-gate
+                app.kubernetes.io/instance: llama
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: llama-llama-8b-rollout-gate-allow
+        documentIndex: 2
+      - contains:
+          path: spec.policyTypes
+          content: Egress
+        documentIndex: 2
+
   - it: skips policies entirely when networkPolicy disabled
     set:
       networkPolicy.enabled: false

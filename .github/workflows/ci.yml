@@ -126,5 +126,5 @@ jobs:
         run: |
           find apps -name '*.yaml' -exec sh -c '
             for f; do
-              python3 -c "import yaml,sys; d=yaml.safe_load(open(\"$f\")); assert d[\"kind\"]==\"Application\", \"$f not an Application\"; print(f\"ok: {d[\"metadata\"][\"name\"]}\")"
+              python3 -c "import yaml,sys; d=yaml.safe_load(open(\"$f\")); assert d[\"kind\"] in (\"Application\", \"ApplicationSet\"), \"$f not an Application or ApplicationSet\"; print(f\"ok: {d[\"metadata\"][\"name\"]}\")"
             done' sh {} +

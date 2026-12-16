@@ -7,7 +7,7 @@
 #   HF_TOKEN       HuggingFace token with Llama-3-8B access
 #
 # Optional:
-#   GITHUB_USER    default: framsouza
+#   GITHUB_USER    default: git
 #   REPO_URL       default: this repo
 #   VLLM_API_KEY   if unset: reuse existing key from Vault, else generate
 #
@@ -20,7 +20,7 @@ set -euo pipefail
 
 : "${GITHUB_TOKEN:?export GITHUB_TOKEN first}"
 : "${HF_TOKEN:?export HF_TOKEN first}"
-GITHUB_USER="${GITHUB_USER:-framsouza}"
+GITHUB_USER="${GITHUB_USER:-git}"
 REPO_URL="${REPO_URL:-https://github.com/cloudnathan5/inference-reliability-platform.git}"
 
 echo "waiting for vault-0 to be ready..."

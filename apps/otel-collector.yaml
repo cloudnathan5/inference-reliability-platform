@@ -54,15 +54,6 @@ spec:
                   endpoint: 0.0.0.0:4317
                 http:
                   endpoint: 0.0.0.0:4318
-            prometheus:
-              config:
-                scrape_configs:
-                  - job_name: vllm
-                    scrape_interval: 15s
-                    metrics_path: /metrics
-                    static_configs:
-                      - targets:
-                          - llama-llama-8b.llama.svc.cluster.local:8000
           processors:
             batch:
               send_batch_size: 1024
@@ -100,7 +91,7 @@ spec:
                 processors: [memory_limiter, k8sattributes, resource, batch]
                 exporters: [otlp/tempo]
               metrics:
-                receivers: [otlp, prometheus]
+                receivers: [otlp]
                 processors: [memory_limiter, resource, batch]
                 exporters: [prometheusremotewrite]
               logs:

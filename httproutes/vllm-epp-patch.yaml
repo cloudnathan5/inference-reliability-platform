@@ -1,0 +1,55 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: vllm-epp-original-dst
+  namespace: envoy-gateway-system
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: public
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.cluster.v3.Cluster
+      name: httproute/llama/vllm/rule/0
+      operation:
+        op: replace
+        path: /type
+        value: ORIGINAL_DST
+    - type: type.googleapis.com/envoy.config.cluster.v3.Cluster
+      name: httproute/llama/vllm/rule/0
+      operation:
+        op: replace
+        path: /lb_policy
+        value: CLUSTER_PROVIDED
+    - type: type.googleapis.com/envoy.config.cluster.v3.Cluster
+      name: httproute/llama/vllm/rule/0
+      operation:
+        op: remove
+        path: /eds_cluster_config
+    - type: type.googleapis.com/envoy.config.cluster.v3.Cluster
+      name: httproute/llama/vllm/rule/0
+      operation:
+        op: remove
+        path: /common_lb_config
+    - type: type.googleapis.com/envoy.config.cluster.v3.Cluster
+      name: httproute/llama/vllm/rule/0
+      operation:
+        op: add
+        path: /original_dst_lb_config
+        value:
+          use_http_header: true
+          http_header_name: x-gateway-destination-endpoint
+    - type: type.googleapis.com/envoy.config.listener.v3.Listener
+      name: envoy-gateway-system/public/http
+      operation:
+        op: replace
+        jsonPath: >-
+          $.default_filter_chain.filters[0].typed_config.http_filters[?(@.name=='envoy.filters.http.ext_proc/envoyextensionpolicy/llama/vllm-epp/extproc/0')].typed_config.processing_mode
+        value:
+          request_header_mode: SEND
+          response_header_mode: SEND
+          request_body_mode: FULL_DUPLEX_STREAMED
+          response_body_mode: FULL_DUPLEX_STREAMED
+          request_trailer_mode: SEND
+          response_trailer_mode: SEND

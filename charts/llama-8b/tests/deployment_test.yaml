@@ -28,7 +28,7 @@ tests:
           value: 120
       - matchRegex:
           path: spec.template.spec.containers[0].lifecycle.preStop.exec.command[2]
-          pattern: "sleep 15.*kill -TERM 1"
+          pattern: "^sleep 15$"
 
   - it: reserves cpu + memory + gpu (protects from best-effort eviction)
     asserts:

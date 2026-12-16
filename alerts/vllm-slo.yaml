@@ -107,17 +107,19 @@ spec:
             description: "Client-supplied max_tokens is capping {{ $value | humanizePercentage }} of responses. Tune per-tenant defaults."
         - alert: VLLMStartupFailing
           expr: |
-            max_over_time(kube_pod_status_phase{namespace="llama", phase="Pending"}[35m]) == 1
+            max_over_time(kube_pod_status_phase{namespace="llama", pod=~"llama-llama-8b-.*", phase="Pending"}[35m]) == 1
             or
-            (time() - max(kube_pod_start_time{namespace="llama"})) > 1800
-            and on() (sum(vllm:num_requests_running) or on() vector(0)) == 0
+            (
+              (time() - kube_pod_start_time{namespace="llama", pod=~"llama-llama-8b-.*"}) > 1800
+              and on(pod) kube_pod_status_ready{namespace="llama", pod=~"llama-llama-8b-.*", condition="true"} == 0
+            )
           for: 5m
           labels:
             severity: critical
             slo: availability
           annotations:
-            summary: "vLLM pod not serving after 30 min"
-            description: "Pod has been up >30 min without serving traffic. Model download stuck (HF token invalid?), OOM, or startup probe failing."
+            summary: "vLLM pod not ready after 30 min"
+            description: "Pod {{ $labels.pod }} has been pending or unready >30 min. Model download stuck (HF token invalid?), GPU unavailable, OOM, or startup probe failing."
         - alert: VLLMGPUUnderutilized
           expr: |
             # Only GPUs bound to inference pods. On a multi-GPU node, idle
@@ -138,11 +140,15 @@ spec:
         - alert: VLLMErrorBudgetBurnFast
           expr: |
             (
-              sum(rate(vllm:e2e_request_latency_seconds_count[5m]))
-              - sum(rate(vllm:request_success_total[5m]))
+              (sum(rate(vllm:request_success_total{finished_reason="abort"}[5m])) or vector(0))
+              + (sum(rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~"httproute/llama/vllm.*"}[5m])) or vector(0))
             )
             /
-            clamp_min(sum(rate(vllm:e2e_request_latency_seconds_count[5m])), 1) > (14.4 * 0.001)
+            clamp_min(
+              (sum(rate(vllm:request_success_total[5m])) or vector(0))
+              + (sum(rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~"httproute/llama/vllm.*"}[5m])) or vector(0)),
+              1
+            ) > (14.4 * 0.001)
           for: 2m
           labels:
             severity: critical
@@ -153,11 +159,15 @@ spec:
         - alert: VLLMErrorBudgetBurnSlow
           expr: |
             (
-              sum(rate(vllm:e2e_request_latency_seconds_count[1h]))
-              - sum(rate(vllm:request_success_total[1h]))
+              (sum(rate(vllm:request_success_total{finished_reason="abort"}[1h])) or vector(0))
+              + (sum(rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~"httproute/llama/vllm.*"}[1h])) or vector(0))
             )
             /
-            clamp_min(sum(rate(vllm:e2e_request_latency_seconds_count[1h])), 1) > (1 * 0.001)
+            clamp_min(
+              (sum(rate(vllm:request_success_total[1h])) or vector(0))
+              + (sum(rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~"httproute/llama/vllm.*"}[1h])) or vector(0)),
+              1
+            ) > (1 * 0.001)
           for: 30m
           labels:
             severity: warning

@@ -87,7 +87,7 @@ spec:
             ERRORS=$(jq -r '((.num_prompts // 0) - (.completed // 0))' /tmp/result.json)
             ERR_RATE=$(jq -r 'if (.num_prompts // 0) > 0 then (((.num_prompts // 0) - (.completed // 0)) / (.num_prompts // 1)) else 0 end' /tmp/result.json)
 
-            to_s() { awk -v v="$1" 'BEGIN{if (v!="") printf "%.6f", v/1000}'; }
+            to_s() { awk -v v="$1" 'BEGIN{if (v!="" && v!="null") printf "%.6f", v/1000; else print "0"}'; }
 
             cat <<METRICS > /tmp/push.txt
             loadtest_ttft_p95_seconds{scenario="$SCENARIO",model="$MODEL"} $(to_s "$TTFT_P95_MS")

@@ -22,6 +22,17 @@ spec:
             resources:
               requests: {cpu: 100m, memory: 128Mi}
               limits: {memory: 512Mi}
+        config:
+          envoyGateway:
+            gateway:
+              controllerName: gateway.envoyproxy.io/gatewayclass-controller
+            logging:
+              level:
+                default: info
+            provider:
+              type: Kubernetes
+            extensionApis:
+              enableEnvoyPatchPolicy: true
   syncPolicy:
     automated:
       prune: true

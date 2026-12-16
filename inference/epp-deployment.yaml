@@ -81,6 +81,7 @@ spec:
             - --grpc-port=9002
             - --grpc-health-port=9003
             - --metrics-port=9090
+            - --secure-serving=false
             - --v=2
             - --config-file=/etc/epp/config.yaml
           ports:
@@ -145,3 +146,4 @@ spec:
     - port: metrics
       path: /metrics
       interval: 15s
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
