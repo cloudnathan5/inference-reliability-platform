@@ -99,7 +99,7 @@ spec:
                 --random-input-len 256 \
                 --random-output-len 64 \
                 --seed 42 \
-                --percentile-metrics ttft,e2el \
+                --percentile-metrics ttft,tpot,itl,e2el \
                 --metric-percentiles 50,95,99 \
                 --save-result \
                 --result-dir /tmp \
